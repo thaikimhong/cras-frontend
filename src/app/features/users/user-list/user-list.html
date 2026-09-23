@@ -1,0 +1,198 @@
+<app-page-header
+  title="Users"
+  subtitle="Manage clinic system users, their roles, branch assignments and account status."
+  [crumbs]="[{ label: 'Admin' }, { label: 'Clinic Management' }, { label: 'Users' }]"
+>
+  <a routerLink="/users/new" class="btn-primary"><svg lucidePlus [size]="18"></svg> Add User</a>
+</app-page-header>
+
+@if (flash(); as message) {
+  <app-alert class="mt-5 block" type="success" [message]="message" dismissible (dismiss)="flash.set(null)" />
+}
+@if (error(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <button type="button" class="font-medium underline" (click)="load()">Retry</button>
+  </app-alert>
+}
+@if (actionError(); as message) {
+  <app-alert class="mt-5 block" [message]="message" dismissible (dismiss)="actionError.set(null)" />
+}
+
+<!-- Summary -->
+<div class="card mt-5 flex flex-wrap gap-3 p-3">
+  <span class="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">
+    <svg lucideUsers [size]="16" class="text-slate-500"></svg>
+    {{ hasFilters() && !search() ? 'Matching Users' : 'Total Users' }}
+    <strong class="text-base text-slate-900">{{ total() }}</strong>
+  </span>
+  <span class="flex items-center gap-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">
+    Roles <strong>{{ roles.length }}</strong>
+  </span>
+</div>
+
+<!-- Filters -->
+<div class="card mt-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
+  <div class="relative">
+    <svg lucideSearch [size]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"></svg>
+    <input
+      type="search"
+      placeholder="Search this page by name, username, email..."
+      class="form-input !mt-0 pl-9"
+      [value]="search()"
+      (input)="search.set($any($event.target).value)"
+    />
+  </div>
+  <select class="form-input !mt-0" aria-label="Filter by role" [value]="roleFilter() ?? ''" (change)="setRole($any($event.target).value)">
+    <option value="">All Roles</option>
+    @for (role of roles; track role.id) {
+      <option [value]="role.id">{{ roleLabels[role.name] }}</option>
+    }
+  </select>
+  <select class="form-input !mt-0" aria-label="Filter by status" [value]="statusFilter()" (change)="setStatus($any($event.target).value)">
+    <option value="all">All Statuses</option>
+    <option value="active">Active</option>
+    <option value="inactive">Inactive</option>
+  </select>
+  <div class="flex items-center gap-2">
+    <button type="button" class="btn-secondary" [disabled]="!hasFilters()" (click)="resetFilters()">Reset</button>
+    <button type="button" class="btn-secondary px-3" aria-label="Refresh" [disabled]="loading()" (click)="load()">
+      <svg lucideRefreshCw [size]="16" [class.animate-spin]="loading()"></svg>
+    </button>
+  </div>
+</div>
+
+<!-- Table -->
+<div class="card mt-4 overflow-hidden" [class.opacity-60]="loading() && users().length > 0">
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[860px] text-sm">
+      <thead class="border-b border-slate-100 bg-slate-50/60">
+        <tr>
+          <th class="th pl-5">No.</th>
+          <th class="th">User / Staff</th>
+          <th class="th">Email &amp; Phone</th>
+          <th class="th">Role</th>
+          <th class="th">Branch</th>
+          <th class="th">Status</th>
+          <th class="th pr-5 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        @if (loading() && users().length === 0) {
+          <tr><td colspan="7" class="td py-12 text-center text-slate-500">Loading users…</td></tr>
+        } @else {
+          @for (user of rows(); track user.id; let i = $index) {
+            <tr class="hover:bg-slate-50/50">
+              <td class="td pl-5 text-slate-500">{{ (page() - 1) * pageSize() + i + 1 }}</td>
+              <td class="td">
+                <div class="flex items-center gap-3">
+                  <app-avatar [name]="user.fullName" [size]="34" />
+                  <div>
+                    <p class="font-semibold text-slate-900">
+                      {{ user.fullName }}
+                      @if (user.id === currentUserId) {
+                        <span class="ml-1 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700 uppercase">You</span>
+                      }
+                    </p>
+                    <p class="text-xs text-slate-400">&#64;{{ user.username }}</p>
+                  </div>
+                </div>
+              </td>
+              <td class="td">
+                <p class="text-slate-800">{{ user.email || '—' }}</p>
+                <p class="text-xs text-slate-500">{{ user.tel || '' }}</p>
+              </td>
+              <td class="td">
+                <span class="rounded-md px-2 py-0.5 text-xs font-medium" [class]="roleBadge[user.role.name]">{{ roleLabels[user.role.name] }}</span>
+              </td>
+              <td class="td text-slate-700">{{ user.branch?.name ?? (user.role.name === 'admin' ? 'All Branches' : '—') }}</td>
+              <td class="td"><app-status-badge [active]="user.isActive" /></td>
+              <td class="td pr-5 text-right whitespace-nowrap">
+                <button type="button" class="px-1.5 font-medium text-brand-600 hover:underline" (click)="viewing.set(user)">View</button>
+                <a [routerLink]="['/users', user.id, 'edit']" class="px-1.5 font-medium text-slate-600 hover:underline">Edit</a>
+                @if (user.id !== currentUserId) {
+                  <button
+                    type="button"
+                    class="px-1.5 font-medium hover:underline disabled:opacity-50"
+                    [class]="user.isActive ? 'text-red-600' : 'text-emerald-700'"
+                    [disabled]="togglingId() === user.id"
+                    (click)="confirming.set(user)"
+                  >
+                    {{ user.isActive ? 'Deactivate' : 'Activate' }}
+                  </button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="td py-12 text-center text-slate-500">
+                {{ hasFilters() ? 'No users match these filters.' : 'No users yet.' }}
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination
+    noun="users"
+    [page]="page()"
+    [pageSize]="pageSize()"
+    [total]="total()"
+    (pageChange)="goTo($event)"
+    (pageSizeChange)="setPageSize($event)"
+  />
+</div>
+
+<!-- View -->
+@if (viewing(); as user) {
+  <app-dialog [label]="user.fullName" (close)="viewing.set(null)">
+    <div dialogHeader class="flex items-center gap-3">
+      <app-avatar [name]="user.fullName" [size]="44" />
+      <div>
+        <h2 class="text-lg font-semibold text-slate-900">{{ user.fullName }}</h2>
+        <p class="text-xs text-slate-400">&#64;{{ user.username }} · {{ roleLabels[user.role.name] }}</p>
+      </div>
+    </div>
+    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+      <div><dt class="text-xs text-slate-500">Status</dt><dd class="mt-0.5"><app-status-badge [active]="user.isActive" /></dd></div>
+      <div><dt class="text-xs text-slate-500">Role</dt><dd>{{ roleLabels[user.role.name] }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Branch</dt><dd>{{ user.branch?.name ?? '—' }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Department</dt><dd>{{ user.department?.name ?? '—' }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Email</dt><dd class="break-all">{{ user.email || '—' }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Phone</dt><dd>{{ user.tel || '—' }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Gender</dt><dd class="capitalize">{{ user.gender || '—' }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Date of birth</dt><dd>{{ user.dateOfBirth || '—' }}</dd></div>
+      @if (user.specialization) {
+        <div class="col-span-2"><dt class="text-xs text-slate-500">Specialization</dt><dd>{{ user.specialization }}</dd></div>
+      }
+      <div><dt class="text-xs text-slate-500">Created</dt><dd>{{ user.createdAt.slice(0, 10) }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Last updated</dt><dd>{{ user.updatedAt.slice(0, 10) }}</dd></div>
+    </dl>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="viewing.set(null)">Close</button>
+      <a [routerLink]="['/users', user.id, 'edit']" class="btn-primary">Edit User</a>
+    </ng-container>
+  </app-dialog>
+}
+
+<!-- Confirm activate / deactivate -->
+@if (confirming(); as user) {
+  <app-dialog [label]="(user.isActive ? 'Deactivate ' : 'Activate ') + user.fullName" [width]="440" (close)="confirming.set(null)">
+    <h2 dialogHeader class="text-lg font-semibold text-slate-900">{{ user.isActive ? 'Deactivate' : 'Activate' }} {{ user.fullName }}?</h2>
+    <p class="text-sm text-slate-600">
+      {{ user.isActive ? 'They will no longer be able to sign in.' : 'They will be able to sign in again.' }}
+    </p>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="confirming.set(null)">Cancel</button>
+      @if (user.isActive) {
+        <button type="button" class="btn-primary !bg-red-600 hover:!bg-red-700" (click)="toggleStatus(user)">
+          <svg lucideUserX [size]="16"></svg> Deactivate
+        </button>
+      } @else {
+        <button type="button" class="btn-primary" (click)="toggleStatus(user)">
+          <svg lucideUserCheck [size]="16"></svg> Activate
+        </button>
+      }
+    </ng-container>
+  </app-dialog>
+}

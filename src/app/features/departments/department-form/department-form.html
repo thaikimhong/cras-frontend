@@ -1,0 +1,85 @@
+<app-page-header
+  [title]="isEdit() ? 'Edit Department' : 'Create Department'"
+  [subtitle]="
+    original() ? 'Update ' + original()!.name + ' (#' + code(original()!.id) + ').' : 'Add a new clinical department.'
+  "
+  [back]="{ label: 'Back to Departments', link: listUrl }"
+  [crumbs]="[
+    { label: 'Admin' },
+    { label: 'Clinic Management' },
+    { label: 'Departments', link: listUrl },
+    { label: isEdit() ? 'Edit Department' : 'Create Department' },
+  ]"
+/>
+
+@if (loadError(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <a [routerLink]="listUrl" class="font-medium underline">Back to list</a>
+  </app-alert>
+} @else {
+  <form class="card mt-5" [class.opacity-60]="loading()" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="flex flex-wrap items-start justify-between gap-3 rounded-t-2xl border-b border-slate-100 bg-slate-50/60 px-6 py-4">
+      <div class="flex items-start gap-3">
+        <span class="rounded-lg bg-brand-50 p-2 text-brand-600"><svg lucideLayers [size]="20"></svg></span>
+        <div>
+          <h2 class="font-semibold text-slate-900">Department Details</h2>
+          <p class="text-sm text-slate-500">Basic department identification.</p>
+        </div>
+      </div>
+      <p class="text-xs text-slate-500">Fields marked with <span class="text-red-500">*</span> are mandatory</p>
+    </div>
+
+    <div class="space-y-5 p-6">
+      @if (saveError(); as message) {
+        <app-alert [message]="message" />
+      }
+
+      <div>
+        <label for="name" class="form-label">Department Name <span class="text-red-500">*</span></label>
+        <input
+          id="name"
+          formControlName="name"
+          maxlength="100"
+          placeholder="e.g. Cardiology, Pediatrics, Neurology"
+          class="form-input"
+          [class.is-invalid]="invalid('name')"
+        />
+        @if (invalid('name')) {
+          <p class="form-error">Department name is required.</p>
+        } @else {
+          <p class="form-hint">Official clinical division name displayed across the system.</p>
+        }
+      </div>
+
+      <div>
+        <label for="description" class="form-label">Description</label>
+        <textarea
+          id="description"
+          rows="4"
+          formControlName="description"
+          placeholder="Describe the department's scope, services, or notes..."
+          class="form-input"
+        ></textarea>
+      </div>
+
+      <div class="flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
+        <svg lucideInfo [size]="18" class="mt-0.5 shrink-0 text-emerald-600"></svg>
+        <div>
+          <p class="font-semibold text-emerald-800">Department Resource Allocation</p>
+          <p class="text-emerald-700">Once created, doctors can be assigned to this department from the Doctors page.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
+      <a [routerLink]="listUrl" class="btn-secondary">Cancel</a>
+      <button type="submit" class="btn-primary px-6" [disabled]="saving() || loading()">
+        @if (saving()) {
+          <svg lucideLoaderCircle [size]="16" class="animate-spin"></svg> Saving…
+        } @else {
+          {{ isEdit() ? 'Save Changes' : 'Save' }}
+        }
+      </button>
+    </div>
+  </form>
+}
