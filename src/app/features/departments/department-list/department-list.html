@@ -1,0 +1,142 @@
+<app-page-header
+  title="Departments"
+  subtitle="Manage clinical departments and see which physicians are assigned to them."
+  [crumbs]="[{ label: 'Admin' }, { label: 'Clinic Management' }, { label: 'Departments' }]"
+>
+  <a routerLink="/doctors/departments/new" class="btn-primary"><svg lucidePlus [size]="18"></svg> Add Department</a>
+</app-page-header>
+
+<div class="mt-4"><app-doctor-tabs /></div>
+
+@if (flash(); as message) {
+  <app-alert class="mt-5 block" type="success" [message]="message" dismissible (dismiss)="flash.set(null)" />
+}
+@if (error(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <button type="button" class="font-medium underline" (click)="load()">Retry</button>
+  </app-alert>
+}
+
+<!-- Summary -->
+<div class="card mt-5 flex flex-wrap gap-3 p-3">
+  <span class="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">
+    <svg lucideLayers [size]="16" class="text-slate-500"></svg>
+    Total Departments <strong class="text-base text-slate-900">{{ departments().length }}</strong>
+  </span>
+  <span class="flex items-center gap-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">
+    <svg lucideStethoscope [size]="16"></svg>
+    Total Physicians Assigned <strong>{{ totalPhysicians() ?? '—' }}</strong>
+  </span>
+</div>
+
+<!-- Search -->
+<div class="card mt-4 flex flex-wrap items-center gap-3 p-3">
+  <div class="relative min-w-0 flex-1">
+    <svg lucideSearch [size]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"></svg>
+    <input
+      type="search"
+      placeholder="Search department name, code, description..."
+      class="form-input !mt-0 pl-9"
+      [value]="search()"
+      (input)="setSearch($any($event.target).value)"
+    />
+  </div>
+  <button type="button" class="btn-secondary" [disabled]="loading()" (click)="load()">
+    <svg lucideRefreshCw [size]="16" [class.animate-spin]="loading()"></svg> Refresh
+  </button>
+  <span class="text-sm text-slate-500">
+    Showing <strong>{{ filtered().length }}</strong> of <strong>{{ departments().length }}</strong> departments
+  </span>
+</div>
+
+<!-- Table -->
+<div class="card mt-4 overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[760px] text-sm">
+      <thead class="border-b border-slate-100 bg-slate-50/60">
+        <tr>
+          <th class="th pl-5">No.</th>
+          <th class="th">Department</th>
+          <th class="th">Description</th>
+          <th class="th text-center">Physicians</th>
+          <th class="th pr-5 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        @if (loading() && departments().length === 0) {
+          <tr><td colspan="5" class="td py-12 text-center text-slate-500">Loading departments…</td></tr>
+        } @else {
+          @for (dept of paging.rows(); track dept.id; let i = $index) {
+            <tr class="hover:bg-slate-50/50">
+              <td class="td pl-5 text-slate-500">{{ paging.offset() + i + 1 }}</td>
+              <td class="td">
+                <div class="flex items-center gap-3">
+                  <app-avatar [name]="dept.name" [size]="34" />
+                  <div>
+                    <p class="font-semibold text-slate-900">{{ dept.name }}</p>
+                    <p class="text-xs text-slate-400">#{{ code(dept.id) }}</p>
+                  </div>
+                </div>
+              </td>
+              <td class="td max-w-[360px] truncate text-slate-500" [attr.title]="dept.description">{{ dept.description || '—' }}</td>
+              <td class="td text-center font-medium text-slate-700">{{ doctorCount(dept.id) }}</td>
+              <td class="td pr-5 text-right whitespace-nowrap">
+                <button type="button" class="px-2 font-medium text-brand-600 hover:underline" (click)="viewing.set(dept)">View</button>
+                <a [routerLink]="['/doctors/departments', dept.id, 'edit']" class="px-2 font-medium text-slate-600 hover:underline">Edit</a>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="td py-12 text-center text-slate-500">
+                {{ search() ? 'No departments match your search.' : 'No departments yet.' }}
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination
+    noun="departments"
+    [page]="paging.page()"
+    [pageSize]="paging.pageSize()"
+    [total]="paging.total()"
+    (pageChange)="paging.setPage($event)"
+    (pageSizeChange)="paging.setPageSize($event)"
+  />
+</div>
+
+@if (viewing(); as dept) {
+  <app-dialog [label]="dept.name" (close)="viewing.set(null)">
+    <div dialogHeader class="flex items-center gap-3">
+      <app-avatar [name]="dept.name" [size]="44" />
+      <div>
+        <h2 class="text-lg font-semibold text-slate-900">{{ dept.name }}</h2>
+        <p class="text-xs text-slate-400">#{{ code(dept.id) }}</p>
+      </div>
+    </div>
+
+    <p class="text-xs text-slate-500">Description</p>
+    <p class="mt-0.5 text-sm whitespace-pre-line text-slate-800">{{ dept.description || '—' }}</p>
+
+    <p class="mt-5 text-xs text-slate-500">Assigned physicians</p>
+    @if (doctorsByDepartment()?.get(dept.id); as doctors) {
+      <ul class="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-100">
+        @for (doctor of doctors; track doctor.id) {
+          <li class="flex items-center gap-3 px-3 py-2 text-sm">
+            <app-avatar [name]="doctor.fullName" />
+            <span class="flex-1 font-medium text-slate-800">{{ doctor.fullName }}</span>
+            <span class="text-slate-500">{{ doctor.branch.name }}</span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="mt-1 text-sm text-slate-500">No physicians assigned yet.</p>
+    }
+
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="viewing.set(null)">Close</button>
+      <a [routerLink]="['/doctors/departments', dept.id, 'edit']" class="btn-primary">Edit Department</a>
+    </ng-container>
+  </app-dialog>
+}
