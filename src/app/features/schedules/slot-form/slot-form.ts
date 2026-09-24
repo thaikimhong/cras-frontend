@@ -244,6 +244,7 @@ export class SlotForm implements OnInit {
           queryParams: {},
           state: {
             flash: `Slot ${shortTime(slot.startTime)}–${shortTime(slot.endTime)} on ${slot.appointmentDate} with ${slot.doctor.fullName} ${original ? 'updated' : 'created'}.`,
+            date: slot.appointmentDate,
           },
         }),
       error: (err: unknown) => {

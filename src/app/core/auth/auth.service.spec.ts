@@ -78,4 +78,33 @@ describe('AuthService', () => {
     expect(auth.isAuthenticated()).toBe(false);
     expect(localStorage.getItem('cras.accessToken')).toBeNull();
   });
+
+  it('register POSTs the given details and signs the new account in (remembered)', async () => {
+    const result = firstValueFrom(
+      auth.register({ fullName: 'Fresh Patient', tel: '012345678', username: 'freshpatient', password: 'Passw0rd!' }),
+    );
+    const req = http.expectOne(`${API_URL}/auth/register`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ fullName: 'Fresh Patient', tel: '012345678', username: 'freshpatient', password: 'Passw0rd!' });
+
+    req.flush({
+      success: true,
+      message: 'Registration successful',
+      data: { accessToken: 'jwt-new', user: { id: 9, username: 'freshpatient', fullName: 'Fresh Patient', role: { id: 4, name: 'patient' }, branchId: null, departmentId: null } },
+    });
+
+    expect((await result).user.username).toBe('freshpatient');
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(localStorage.getItem('cras.accessToken')).toBe('jwt-new');
+  });
+
+  it('does not sign in when registration is rejected', async () => {
+    const result = firstValueFrom(
+      auth.register({ fullName: 'Fresh Patient', tel: '012345678', username: 'taken', password: 'Passw0rd!' }),
+    );
+    http.expectOne(`${API_URL}/auth/register`).flush({ success: false, message: 'Username is already taken' }, { status: 409, statusText: 'Conflict' });
+
+    await expect(result).rejects.toBeTruthy();
+    expect(auth.isAuthenticated()).toBe(false);
+  });
 });
