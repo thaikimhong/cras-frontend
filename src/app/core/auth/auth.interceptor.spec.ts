@@ -52,4 +52,16 @@ describe('authInterceptor', () => {
     expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
     expect(navigate).toHaveBeenCalledWith('/login');
   });
+
+  it('does not redirect on a 401 when no one was signed in (anonymous portal visitor)', () => {
+    sessionStorage.clear();
+    localStorage.clear();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    http.get(`${API_URL}/bookings`).subscribe({ error: () => undefined });
+    backend
+      .expectOne(`${API_URL}/bookings`)
+      .flush({ success: false, message: 'Authentication required' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(navigate).not.toHaveBeenCalled();
+  });
 });

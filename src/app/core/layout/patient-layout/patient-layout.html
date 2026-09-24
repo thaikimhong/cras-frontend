@@ -33,25 +33,31 @@
         }
       </form>
 
-      <div class="relative">
-        <button type="button" class="flex items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-slate-50" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
-          <app-avatar [name]="user()?.fullName ?? ''" [size]="34" />
-          <span class="hidden text-left sm:block">
-            <span class="block text-sm font-semibold text-slate-900">{{ user()?.fullName }}</span>
-            <span class="block text-xs text-slate-500">Patient</span>
-          </span>
-          <svg lucideChevronDown [size]="16" class="text-slate-400"></svg>
-        </button>
-        @if (menuOpen()) {
-          <div class="fixed inset-0 z-10" (click)="menuOpen.set(false)"></div>
-          <div class="absolute right-0 z-20 mt-2 w-48 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-            <a routerLink="/portal/profile" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50" (click)="menuOpen.set(false)">My Profile</a>
-            <button type="button" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50" (click)="signOut()">
-              <svg lucideLogOut [size]="16"></svg> Sign out
-            </button>
-          </div>
-        }
-      </div>
+      @if (user(); as u) {
+        <div class="relative">
+          <button type="button" class="flex items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-slate-50" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
+            <app-avatar [name]="u.fullName" [size]="34" />
+            <span class="hidden text-left sm:block">
+              <span class="block text-sm font-semibold text-slate-900">{{ u.fullName }}</span>
+              <span class="block text-xs text-slate-500">Patient</span>
+            </span>
+            <svg lucideChevronDown [size]="16" class="text-slate-400"></svg>
+          </button>
+          @if (menuOpen()) {
+            <div class="fixed inset-0 z-10" (click)="menuOpen.set(false)"></div>
+            <div class="absolute right-0 z-20 mt-2 w-48 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+              <a routerLink="/portal/profile" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50" (click)="menuOpen.set(false)">My Profile</a>
+              <button type="button" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50" (click)="signOut()">
+                <svg lucideLogOut [size]="16"></svg> Sign out
+              </button>
+            </div>
+          }
+        </div>
+      } @else {
+        <a routerLink="/login" class="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50">
+          <svg lucideLogIn [size]="16"></svg> Sign In
+        </a>
+      }
     </div>
   </header>
 

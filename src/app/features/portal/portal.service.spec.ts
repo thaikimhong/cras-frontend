@@ -51,8 +51,16 @@ describe('PortalService', () => {
 
   it('reports the load error', () => {
     service.load();
-    backend.expectOne(`${API_URL}/bookings`).flush(...fail('Invalid or expired token', 401));
-    expect(service.error()).toContain('Invalid or expired token');
+    backend.expectOne(`${API_URL}/bookings`).flush(...fail('Database unavailable', 500));
+    expect(service.error()).toContain('Database unavailable');
+    expect(service.unauthorized()).toBe(false);
+  });
+
+  it('sets unauthorized (not error) on a 401, for anonymous portal visitors', () => {
+    service.load();
+    backend.expectOne(`${API_URL}/bookings`).flush(...fail('Authentication required', 401));
+    expect(service.unauthorized()).toBe(true);
+    expect(service.error()).toBeNull();
   });
 
   it('book() prepends the new booking to the list', async () => {

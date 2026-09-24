@@ -51,7 +51,14 @@ export class BookingService {
     return this.http.get<ApiResponse<Booking>>(`${this.url}/${encodeURIComponent(id)}`).pipe(unwrap());
   }
 
-  create(body: { slotId: number; patientId?: number; complaintNotes?: string }): Observable<Booking> {
+  create(body: {
+    slotId: number;
+    patientId?: number;
+    complaintNotes?: string;
+    guestName?: string;
+    guestPhone?: string;
+    guestEmail?: string;
+  }): Observable<Booking> {
     return this.http.post<ApiResponse<Booking>>(this.url, body).pipe(unwrap());
   }
 

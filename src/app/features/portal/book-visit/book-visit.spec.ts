@@ -24,7 +24,10 @@ const visalSlots: TimeSlot[] = [
 describe('BookVisit', () => {
   let backend: HttpTestingController;
 
-  beforeEach(async () => ({ backend } = await setupPage(BookVisit)));
+  beforeEach(async () => {
+    sessionStorage.clear();
+    ({ backend } = await setupPage(BookVisit));
+  });
   afterEach(() => backend.verify());
 
   function render(slots: TimeSlot[]) {
@@ -64,18 +67,25 @@ describe('BookVisit', () => {
     expect(blocked?.tagName).toBe('SPAN');
   });
 
-  it('picking a free time then confirming books it for the signed-in patient (no patientId)', () => {
+  it('a guest (no account) must give a name and phone before confirming', () => {
     const d = render(visalSlots);
     expect(d.el.querySelector('#notes')).toBeNull(); // no slot chosen yet
     [...d.el.querySelectorAll('button')].find((b) => b.textContent!.trim() === '09:00')!.click();
     d.fixture.detectChanges();
     expect(d.el.querySelector('#notes')).not.toBeNull(); // step 3 now shows the confirmation form
+    expect(d.el.querySelector('#guestName')).not.toBeNull(); // no signed-in user: guest details are required
 
+    const confirmBtn = d.q<HTMLButtonElement>('button.btn-primary.flex-1');
+    expect(confirmBtn.disabled).toBe(true); // guest name/phone not filled in yet
+
+    d.type('#guestName', 'Sok Dara');
+    d.type('#guestPhone', '012345678');
     d.type('#notes', ' Fever ');
-    d.q<HTMLButtonElement>('button.btn-primary.flex-1').click();
+    expect(confirmBtn.disabled).toBe(false);
+    confirmBtn.click();
 
     const req = backend.expectOne((r) => r.method === 'POST' && r.url === `${API_URL}/bookings`);
-    expect(req.request.body).toEqual({ slotId: 21, complaintNotes: 'Fever' });
+    expect(req.request.body).toEqual({ slotId: 21, complaintNotes: 'Fever', guestName: 'Sok Dara', guestPhone: '012345678' });
     req.flush(ok({ ...MOCK_BOOKINGS[0], id: 'BK-000099', slot: { ...MOCK_BOOKINGS[0].slot, appointmentDate: FUTURE, startTime: '09:00:00' } }));
     // Booking success reloads the grid for the same date.
     backend.expectOne((r) => r.url === `${API_URL}/time-slots`).flush(ok(visalSlots));
@@ -83,10 +93,30 @@ describe('BookVisit', () => {
     expect(d.text()).toContain('BK-000099');
   });
 
+  it('a signed-in patient books without guest details or a patientId', () => {
+    sessionStorage.setItem('cras.accessToken', 'jwt-token');
+    sessionStorage.setItem(
+      'cras.user',
+      JSON.stringify({ id: 9, username: 'dara', fullName: 'Sok Dara', role: { id: 4, name: 'patient' } }),
+    );
+    const d = render(visalSlots);
+    [...d.el.querySelectorAll('button')].find((b) => b.textContent!.trim() === '09:00')!.click();
+    d.fixture.detectChanges();
+    expect(d.el.querySelector('#guestName')).toBeNull(); // signed in: no guest details needed
+
+    d.q<HTMLButtonElement>('button.btn-primary.flex-1').click();
+    const req = backend.expectOne((r) => r.method === 'POST' && r.url === `${API_URL}/bookings`);
+    expect(req.request.body).toEqual({ slotId: 21 });
+    req.flush(ok(MOCK_BOOKINGS[0]));
+    backend.expectOne((r) => r.url === `${API_URL}/time-slots`).flush(ok(visalSlots));
+  });
+
   it('shows the API error when the slot was just taken by someone else', () => {
     const d = render(visalSlots);
     [...d.el.querySelectorAll('button')].find((b) => b.textContent!.trim() === '14:00')!.click();
     d.fixture.detectChanges();
+    d.type('#guestName', 'Sok Dara');
+    d.type('#guestPhone', '012345678');
     d.q<HTMLButtonElement>('button.btn-primary.flex-1').click();
     backend.expectOne((r) => r.method === 'POST').flush(...fail('The selected time slot is no longer available', 409));
     backend.expectOne((r) => r.url === `${API_URL}/time-slots`).flush(ok(visalSlots));

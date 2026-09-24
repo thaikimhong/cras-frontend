@@ -30,6 +30,11 @@ const pendingPages: Routes = NAV_GROUPS.flatMap((g) => g.items)
   }));
 
 export const routes: Routes = [
+  // Angular still activates a parent shell route with an empty path even when
+  // none of its children match the leftover URL (rendering a blank outlet) —
+  // it does not fall through to the catch-all redirect below. So the bare-root
+  // redirect to the public portal must come before AuthLayout's own `path: ''`.
+  { path: '', pathMatch: 'full', redirectTo: 'portal' },
   {
     path: '',
     component: AuthLayout,
@@ -43,10 +48,11 @@ export const routes: Routes = [
     ],
   },
   {
-    // Patient portal: top navigation, patient-only.
+    // Patient portal: top navigation, public (no login required). Signed-in
+    // patients get their own data; anonymous visitors see a sign-in prompt
+    // on pages that need it (see `isUnauthorized`).
     path: 'portal',
     component: PatientLayout,
-    canActivate: [authGuard, roleGuard(['patient'])],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'book' },
       {
@@ -188,6 +194,5 @@ export const routes: Routes = [
       ...pendingPages,
     ],
   },
-  { path: '', pathMatch: 'full', redirectTo: 'login' },
-  { path: '**', redirectTo: 'login' },
+  { path: '**', redirectTo: 'portal' },
 ];

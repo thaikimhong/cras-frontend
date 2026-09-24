@@ -18,3 +18,8 @@ export function apiErrorMessage(err: unknown): string {
   }
   return err instanceof Error ? err.message : 'Something went wrong.';
 }
+
+/** True when a request failed because no one is signed in (used by the public portal to show a sign-in prompt instead of a raw error). */
+export function isUnauthorized(err: unknown): boolean {
+  return err instanceof HttpErrorResponse && err.status === 401;
+}

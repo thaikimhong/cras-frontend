@@ -1,18 +1,23 @@
 import { Component, inject, signal } from '@angular/core';
 import { LucideInfo } from '@lucide/angular';
-import { apiErrorMessage } from '../../../core/api/api';
+import { apiErrorMessage, isUnauthorized } from '../../../core/api/api';
 import { AuthService } from '../../../core/auth/auth.service';
 import { User } from '../../../models';
 import { Alert } from '../../../shared/ui/alert';
 import { Avatar } from '../../../shared/ui/avatar';
+import { SignInPrompt } from '../../../shared/ui/sign-in-prompt';
 import { PortalService } from '../portal.service';
 
 @Component({
   selector: 'app-profile',
-  imports: [Alert, Avatar, LucideInfo],
+  imports: [Alert, Avatar, SignInPrompt, LucideInfo],
   template: `
     <h1 class="text-2xl font-bold text-slate-900">My Profile</h1>
     <p class="mt-1 text-sm text-slate-500">Your account details at the clinic.</p>
+
+    @if (unauthorized()) {
+      <app-sign-in-prompt class="mt-5 block" message="Sign in to see your profile." />
+    } @else {
 
     @if (error(); as message) {
       <app-alert class="mt-5 block" [message]="message" />
@@ -48,12 +53,15 @@ import { PortalService } from '../portal.service';
         </p>
       </aside>
     </div>
+
+    }
   `,
 })
 export class Profile {
   protected readonly portal = inject(PortalService);
   protected readonly user = signal<User | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly unauthorized = signal(false);
 
   constructor() {
     this.portal.ensureLoaded();
@@ -61,7 +69,13 @@ export class Profile {
       .me()
       .subscribe({
         next: (u) => this.user.set(u),
-        error: (err: unknown) => this.error.set(apiErrorMessage(err)),
+        error: (err: unknown) => {
+          if (isUnauthorized(err)) {
+            this.unauthorized.set(true);
+          } else {
+            this.error.set(apiErrorMessage(err));
+          }
+        },
       });
   }
 }

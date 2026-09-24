@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { LucideChevronDown, LucideLoaderCircle, LucideLogOut, LucideSearch } from '@lucide/angular';
+import { LucideChevronDown, LucideLoaderCircle, LucideLogIn, LucideLogOut, LucideSearch } from '@lucide/angular';
 import { apiErrorMessage } from '../../api/api';
 import { AuthService } from '../../auth/auth.service';
 import { Booking } from '../../../models';
@@ -21,6 +21,7 @@ import { PortalService } from '../../../features/portal/portal.service';
     Dialog,
     LucideChevronDown,
     LucideLoaderCircle,
+    LucideLogIn,
     LucideLogOut,
     LucideSearch,
   ],

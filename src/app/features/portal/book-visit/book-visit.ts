@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideCircleCheck, LucideInfo, LucideLoaderCircle } from '@lucide/angular';
 import { apiErrorMessage } from '../../../core/api/api';
+import { AuthService } from '../../../core/auth/auth.service';
 import { Booking, TimeSlot } from '../../../models';
 import { clockTime, dayLabel, isoDate, minutesBetween, shortTime } from '../../../shared/format';
 import { Alert } from '../../../shared/ui/alert';
@@ -36,6 +37,7 @@ function nowHm(): string {
 export class BookVisit {
   private readonly slotApi = inject(TimeSlotService);
   protected readonly portal = inject(PortalService);
+  protected readonly user = inject(AuthService).user;
 
   protected readonly today = isoDate();
   protected readonly shortTime = shortTime;
@@ -54,6 +56,10 @@ export class BookVisit {
   protected readonly doctorId = signal<number | null>(null);
   protected readonly slotId = signal<number | null>(null);
   protected readonly notes = signal('');
+  /** Contact details for a guest (no account) booking. */
+  protected readonly guestName = signal('');
+  protected readonly guestPhone = signal('');
+  protected readonly guestEmail = signal('');
   protected readonly booking = signal(false);
   protected readonly bookError = signal<string | null>(null);
   protected readonly booked = signal<Booking | null>(null);
@@ -109,6 +115,11 @@ export class BookVisit {
     this.load();
   }
 
+  protected readonly needsGuestDetails = computed(() => !this.user());
+  protected readonly canConfirm = computed(
+    () => !this.needsGuestDetails() || (this.guestName().trim().length >= 2 && this.guestPhone().trim().length >= 6),
+  );
+
   protected load(): void {
     this.loading.set(true);
     this.error.set(null);
@@ -156,10 +167,13 @@ export class BookVisit {
 
   protected confirm(): void {
     const slot = this.selected();
-    if (!slot) return;
+    if (!slot || !this.canConfirm()) return;
     this.booking.set(true);
     this.bookError.set(null);
-    this.portal.book(slot.id, this.notes().trim() || undefined).subscribe({
+    const guest = this.needsGuestDetails()
+      ? { name: this.guestName().trim(), phone: this.guestPhone().trim(), email: this.guestEmail().trim() || undefined }
+      : undefined;
+    this.portal.book(slot.id, this.notes().trim() || undefined, guest).subscribe({
       next: (booking) => {
         this.booked.set(booking);
         this.slotId.set(null);

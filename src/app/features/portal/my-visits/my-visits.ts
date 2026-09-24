@@ -9,11 +9,12 @@ import { Alert } from '../../../shared/ui/alert';
 import { BookingStatusBadge } from '../../../shared/ui/booking-status-badge';
 import { Dialog } from '../../../shared/ui/dialog';
 import { PaymentStatusBadge } from '../../../shared/ui/payment-status-badge';
+import { SignInPrompt } from '../../../shared/ui/sign-in-prompt';
 import { PortalService } from '../portal.service';
 
 @Component({
   selector: 'app-my-visits',
-  imports: [RouterLink, Alert, BookingStatusBadge, Dialog, PaymentStatusBadge, LucideCalendarPlus, LucideRefreshCw, LucideSearch],
+  imports: [RouterLink, Alert, BookingStatusBadge, Dialog, PaymentStatusBadge, SignInPrompt, LucideCalendarPlus, LucideRefreshCw, LucideSearch],
   templateUrl: './my-visits.html',
 })
 export class MyVisits {
