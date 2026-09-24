@@ -1,0 +1,132 @@
+<app-page-header
+  [title]="isStaff ? 'Create Booking' : 'Book an Appointment'"
+  [subtitle]="isStaff ? 'Schedule an appointment for a patient with a doctor and time slot.' : 'Choose a doctor and an available time slot.'"
+  [back]="{ label: isStaff ? 'Back to Booking Tracking' : 'Back to My Bookings', link: '/bookings' }"
+  [crumbs]="[
+    { label: isStaff ? 'Admin' : 'Patient' },
+    { label: isStaff ? 'Booking Tracking' : 'My Bookings', link: '/bookings' },
+    { label: isStaff ? 'Create Booking' : 'New Booking' },
+  ]"
+/>
+
+@if (loadError(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <a routerLink="/bookings" class="font-medium underline">Back</a>
+  </app-alert>
+} @else {
+  <form class="card mt-5" [class.opacity-60]="loading()" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="flex items-start gap-3 rounded-t-2xl border-b border-slate-100 bg-slate-50/60 px-6 py-4">
+      <span class="rounded-lg bg-brand-50 p-2 text-brand-600"><svg lucideCalendarPlus [size]="20"></svg></span>
+      <div>
+        <h2 class="font-semibold text-slate-900">Appointment Details</h2>
+        <p class="text-sm text-slate-500">Only open time slots from today onwards are listed.</p>
+      </div>
+    </div>
+
+    <div class="space-y-5 p-6">
+      @if (saveError(); as message) {
+        <app-alert [message]="message" />
+      }
+      @if (!loading() && doctors().length === 0) {
+        <app-alert
+          [message]="
+            isStaff
+              ? 'There are no open time slots from today onwards. Create slots under Schedules & Slots first.'
+              : 'There are no open time slots right now. Please check back later or contact the clinic.'
+          "
+        />
+      }
+
+      @if (isStaff) {
+        <div>
+          <label for="patientId" class="form-label">Patient <span class="text-red-500">*</span></label>
+          <select id="patientId" formControlName="patientId" class="form-input" [class.is-invalid]="invalid('patientId')">
+            <option value="">{{ patients().length ? 'Select patient' : 'No patients available' }}</option>
+            @for (p of patients(); track p.id) {
+              <option [value]="p.id">{{ p.fullName }} — &#64;{{ p.username }}{{ p.detail ? ' · ' + p.detail : '' }}</option>
+            }
+          </select>
+          @if (invalid('patientId')) {
+            <p class="form-error">Choose the patient this booking is for.</p>
+          } @else if (partialPatients) {
+            <p class="form-hint">Receptionists see patients who have booked before (the full patient list is available to administrators).</p>
+          } @else {
+            <p class="form-hint">Active patient accounts. New patients are added under Users &amp; Staff.</p>
+          }
+        </div>
+      }
+
+      <div>
+        <label for="doctorId" class="form-label">Doctor <span class="text-red-500">*</span></label>
+        <select id="doctorId" formControlName="doctorId" class="form-input" [class.is-invalid]="invalid('doctorId')">
+          <option value="">Select doctor</option>
+          @for (d of doctors(); track d.id) {
+            <option [value]="d.id">{{ d.fullName }} ({{ d.count }} open {{ d.count === 1 ? 'slot' : 'slots' }})</option>
+          }
+        </select>
+        @if (invalid('doctorId')) { <p class="form-error">Choose a doctor.</p> }
+      </div>
+
+      <div class="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label for="date" class="form-label">Date <span class="text-red-500">*</span></label>
+          <select id="date" formControlName="date" class="form-input" [class.is-invalid]="invalid('date')">
+            <option value="">{{ dates().length ? 'Select date' : 'Choose a doctor first' }}</option>
+            @for (d of dates(); track d) {
+              <option [value]="d">{{ dayLabel(d) }} {{ d.slice(0, 4) }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label for="slotId" class="form-label">Time Slot <span class="text-red-500">*</span></label>
+          <select id="slotId" formControlName="slotId" class="form-input" [class.is-invalid]="invalid('slotId')">
+            <option value="">{{ times().length ? 'Select time' : 'Choose a date first' }}</option>
+            @for (s of times(); track s.id) {
+              <option [value]="s.id">{{ clockTime(s.startTime) }} – {{ clockTime(s.endTime) }} ({{ s.room.roomNumber }})</option>
+            }
+          </select>
+          @if (invalid('slotId')) { <p class="form-error">Choose a time slot.</p> }
+        </div>
+      </div>
+
+      <div>
+        <label for="complaintNotes" class="form-label">Reason for Visit</label>
+        <textarea
+          id="complaintNotes"
+          rows="3"
+          formControlName="complaintNotes"
+          placeholder="e.g. Fever and headache for 2 days"
+          class="form-input"
+        ></textarea>
+        <p class="form-hint">Helps the doctor prepare for your visit.</p>
+      </div>
+
+      @if (selected(); as s) {
+        <div class="flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
+          <svg lucideCircleCheck [size]="18" class="mt-0.5 shrink-0 text-emerald-600"></svg>
+          <div>
+            <p class="font-semibold text-emerald-800">Slot available</p>
+            <p class="text-emerald-700">
+              @if (selectedPatient(); as p) {
+                For {{ p.fullName }} ·
+              }
+              {{ s.doctor.fullName }} · {{ s.room.roomNumber }} · {{ dayLabel(s.appointmentDate) }},
+              {{ clockTime(s.startTime) }}–{{ clockTime(s.endTime) }} ({{ minutesBetween(s.startTime, s.endTime) }} min).
+            </p>
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
+      <a routerLink="/bookings" class="btn-secondary">Cancel</a>
+      <button type="submit" class="btn-primary px-6" [disabled]="saving() || loading()">
+        @if (saving()) {
+          <svg lucideLoaderCircle [size]="16" class="animate-spin"></svg> Booking…
+        } @else {
+          Confirm Booking
+        }
+      </button>
+    </div>
+  </form>
+}

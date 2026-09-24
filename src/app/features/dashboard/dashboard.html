@@ -228,15 +228,23 @@
             </div>
           }
           @default {
-            <button
-              type="button"
-              class="flex min-h-[92px] flex-col justify-between rounded-xl border border-dashed border-brand-300 p-3.5 text-left transition-colors hover:bg-brand-50"
-            >
-              <span class="text-sm font-semibold text-slate-800">{{ shortTime(card.slot.startTime) }}</span>
-              <span class="flex items-center gap-1 text-sm text-brand-600">
-                <svg lucidePlus [size]="14"></svg> Add patient
-              </span>
-            </button>
+            @if (canBook() && card.slot.appointmentDate >= todayIso) {
+              <a
+                routerLink="/bookings/new"
+                [queryParams]="{ slotId: card.slot.id }"
+                class="flex min-h-[92px] flex-col justify-between rounded-xl border border-dashed border-brand-300 p-3.5 text-left transition-colors hover:bg-brand-50"
+              >
+                <span class="text-sm font-semibold text-slate-800">{{ shortTime(card.slot.startTime) }}</span>
+                <span class="flex items-center gap-1 text-sm text-brand-600">
+                  <svg lucidePlus [size]="14"></svg> Add patient
+                </span>
+              </a>
+            } @else {
+              <div class="flex min-h-[92px] flex-col justify-between rounded-xl border border-dashed border-slate-300 p-3.5">
+                <span class="text-sm font-semibold text-slate-800">{{ shortTime(card.slot.startTime) }}</span>
+                <span class="text-sm text-slate-400">Open</span>
+              </div>
+            }
           }
         }
       }
@@ -339,12 +347,13 @@
                   </button>
                 }
                 @default {
-                  <button
-                    type="button"
+                  <a
+                    routerLink="/bookings"
+                    [queryParams]="{ q: booking.id }"
                     class="rounded-lg border border-slate-200 px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                   >
                     Details
-                  </button>
+                  </a>
                 }
               }
             </td>

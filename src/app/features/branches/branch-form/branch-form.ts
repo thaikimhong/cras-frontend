@@ -16,10 +16,7 @@ import { Branch } from '../../../models';
 import { BranchLogo } from '../../../shared/ui/branch-logo';
 import { BranchPayload, BranchService, branchCode } from '../branch.service';
 
-/** Mirrors CreateBranchDto / UpdateBranchDto: only `name` is required. */
 const LIMITS = { name: 100, logo: 255, phone: 20 } as const;
-
-/** Create (`/branches/new`) and edit (`/branches/:id/edit`) page. */
 @Component({
   selector: 'app-branch-form',
   imports: [
@@ -40,7 +37,6 @@ export class BranchForm {
   private readonly api = inject(BranchService);
   private readonly router = inject(Router);
 
-  /** Route param (bound via withComponentInputBinding); absent on /branches/new. */
   readonly id = input<string>();
 
   protected readonly limits = LIMITS;
@@ -116,10 +112,6 @@ export class BranchForm {
     });
   }
 
-  /**
-   * Trimmed values. Blank optional fields are omitted on create; on update they
-   * are sent as `null` so clearing a field actually clears it in the API.
-   */
   private payload(forUpdate: boolean): BranchPayload {
     const v = this.form.getRawValue();
     const body: BranchPayload = { name: v.name.trim() };

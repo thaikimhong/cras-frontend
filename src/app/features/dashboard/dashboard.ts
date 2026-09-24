@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   LucideCalendarDays,
   LucideChartColumn,
@@ -15,6 +16,8 @@ import { Booking, BookingStatus, TimeSlot } from '../../models';
 import { Avatar } from '../../shared/ui/avatar';
 import { BookingStatusBadge } from '../../shared/ui/booking-status-badge';
 import { clockTime, dayLabel, isoDate, minutesBetween, shortTime } from '../../shared/format';
+import { AuthService } from '../../core/auth/auth.service';
+import { downloadCsv } from '../../shared/csv';
 import { DashboardService } from './dashboard.service';
 
 type SlotCardKind = 'booked' | 'completed' | 'no_show' | 'open' | 'blocked' | 'cancelled';
@@ -25,12 +28,12 @@ interface SlotCard {
   booking?: Booking;
 }
 
-/** No-show rate at or above this is flagged "High risk". */
 const NO_SHOW_ALERT_RATE = 10;
 
 @Component({
   selector: 'app-dashboard',
   imports: [
+    RouterLink,
     Avatar,
     BookingStatusBadge,
     LucideCalendarDays,
@@ -48,6 +51,9 @@ const NO_SHOW_ALERT_RATE = 10;
 })
 export class Dashboard {
   protected readonly data = inject(DashboardService);
+  private readonly role = inject(AuthService).user()?.role.name;
+  protected readonly canBook = () => this.role === 'admin' || this.role === 'receptionist';
+  protected readonly todayIso = isoDate();
   protected readonly shortTime = shortTime;
   protected readonly clockTime = clockTime;
 
@@ -76,7 +82,6 @@ export class Dashboard {
     ].filter((chip) => chip.count > 0);
   });
 
-  // --- Today's schedule panel -------------------------------------------------
   private readonly doctorIndex = signal(0);
 
   protected readonly scheduleDoctor = computed(() => {
@@ -124,9 +129,7 @@ export class Dashboard {
     return 'open';
   }
 
-  // --- Recent bookings table --------------------------------------------------
   protected readonly statusFilter = signal<BookingStatus | 'all'>('all');
-
   protected readonly statusOptions: { value: BookingStatus | 'all'; label: string }[] = [
     { value: 'all', label: 'All statuses' },
     { value: 'pending_payment', label: 'Pending Payment' },
@@ -144,9 +147,10 @@ export class Dashboard {
   });
 
   protected exportCsv(): void {
-    const header = ['Booking ID', 'Patient', 'Doctor', 'Room', 'Date', 'Time', 'Status'];
-    const lines = this.tableRows().map((b) =>
-      [
+    downloadCsv(
+      `bookings-${this.data.date()}.csv`,
+      ['Booking ID', 'Patient', 'Doctor', 'Room', 'Date', 'Time', 'Status'],
+      this.tableRows().map((b) => [
         b.id,
         b.patient.fullName,
         b.slot.doctor.fullName,
@@ -154,16 +158,7 @@ export class Dashboard {
         b.slot.appointmentDate,
         shortTime(b.slot.startTime),
         b.status,
-      ]
-        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
-        .join(','),
+      ]),
     );
-    const blob = new Blob([[header.join(','), ...lines].join('\n')], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `bookings-${this.data.date()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
   }
 }

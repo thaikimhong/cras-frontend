@@ -40,10 +40,6 @@ function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   return (password || confirm) && password !== confirm ? { mismatch: true } : null;
 }
 
-/**
- * Create (`/users/new`) and edit (`/users/:id/edit`). Mirrors CreateUserDto /
- * UpdateUserDto, and applies the API's role rules to branch/department up front.
- */
 @Component({
   selector: 'app-user-form',
   imports: [
@@ -110,7 +106,6 @@ export class UserForm implements OnInit {
     const id = this.id();
     if (id !== undefined) {
       this.form.controls.username.disable();
-      // On edit the password is an optional reset.
       this.form.controls.password.setValidators(Validators.minLength(6));
       this.form.controls.password.updateValueAndValidity();
     }
@@ -151,7 +146,6 @@ export class UserForm implements OnInit {
     });
   }
 
-  /** Enable + require, or disable + clear, branch/department to match the API's role rules. */
   private applyRoleRules(roleId: string): void {
     const role = ROLES.find((r) => String(r.id) === roleId);
     const rules = role ? ROLE_ASSIGNMENT[role.name] : null;

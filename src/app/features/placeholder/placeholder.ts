@@ -3,7 +3,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 
-/** Stand-in for pages whose design hasn't been built yet. */
 @Component({
   selector: 'app-placeholder',
   template: `

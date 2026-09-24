@@ -11,7 +11,6 @@ const COLORS = [
   'bg-slate-500',
 ];
 
-/** Round initials badge; the colour is stable for a given name. */
 @Component({
   selector: 'app-avatar',
   template: `

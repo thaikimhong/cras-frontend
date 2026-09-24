@@ -1,0 +1,92 @@
+<div class="min-h-screen">
+  <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
+      <a routerLink="/portal/book" class="leading-tight">
+        <span class="block text-xl font-bold tracking-tight text-brand-700">CRAS</span>
+        <span class="block text-[10px] font-medium tracking-wider text-slate-500 uppercase">Patient Portal</span>
+      </a>
+
+      <nav class="order-last flex w-full gap-1 overflow-x-auto md:order-none md:w-auto" aria-label="Patient portal">
+        @for (link of links; track link.path) {
+          <a
+            [routerLink]="link.path"
+            routerLinkActive="!bg-brand-50 !text-brand-700"
+            class="rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+          >
+            {{ link.label }}
+          </a>
+        }
+      </nav>
+
+      <form class="relative ml-auto hidden max-w-xs flex-1 sm:block" (submit)="$event.preventDefault(); lookup()">
+        <svg lucideSearch [size]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"></svg>
+        <input
+          type="search"
+          aria-label="Find my visit by Booking ID"
+          placeholder="Find my visit by Booking ID..."
+          class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pr-9 pl-9 text-sm placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none"
+          [value]="lookupId()"
+          (input)="lookupId.set($any($event.target).value)"
+        />
+        @if (lookingUp()) {
+          <svg lucideLoaderCircle [size]="16" class="absolute top-1/2 right-3 -translate-y-1/2 animate-spin text-slate-400"></svg>
+        }
+      </form>
+
+      <div class="relative">
+        <button type="button" class="flex items-center gap-2.5 rounded-lg px-2 py-1 hover:bg-slate-50" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
+          <app-avatar [name]="user()?.fullName ?? ''" [size]="34" />
+          <span class="hidden text-left sm:block">
+            <span class="block text-sm font-semibold text-slate-900">{{ user()?.fullName }}</span>
+            <span class="block text-xs text-slate-500">Patient</span>
+          </span>
+          <svg lucideChevronDown [size]="16" class="text-slate-400"></svg>
+        </button>
+        @if (menuOpen()) {
+          <div class="fixed inset-0 z-10" (click)="menuOpen.set(false)"></div>
+          <div class="absolute right-0 z-20 mt-2 w-48 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+            <a routerLink="/portal/profile" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50" (click)="menuOpen.set(false)">My Profile</a>
+            <button type="button" class="flex w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50" (click)="signOut()">
+              <svg lucideLogOut [size]="16"></svg> Sign out
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-[1400px] p-4 sm:p-6">
+    <router-outlet />
+  </main>
+</div>
+
+@if (lookupResult() || lookupError()) {
+  <app-dialog label="Booking lookup" [width]="460" (close)="closeLookup()">
+    @if (lookupResult(); as b) {
+      <ng-container dialogHeader>
+        <h2 class="text-lg font-semibold text-slate-900">Booking #{{ b.id }}</h2>
+        <div class="mt-1"><app-booking-status-badge [status]="b.status" /></div>
+      </ng-container>
+    } @else {
+      <ng-container dialogHeader>
+        <h2 class="text-lg font-semibold text-slate-900">Booking not found</h2>
+      </ng-container>
+    }
+    @if (lookupResult(); as b) {
+      <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+        <div><dt class="text-xs text-slate-500">Doctor</dt><dd>{{ b.slot.doctor.fullName }}</dd></div>
+        <div><dt class="text-xs text-slate-500">Department</dt><dd>{{ b.slot.department?.name ?? '—' }}</dd></div>
+        <div><dt class="text-xs text-slate-500">Date</dt><dd>{{ dayLabel(b.slot.appointmentDate) }} {{ b.slot.appointmentDate.slice(0, 4) }}</dd></div>
+        <div><dt class="text-xs text-slate-500">Time</dt><dd>{{ clockTime(b.slot.startTime) }} – {{ clockTime(b.slot.endTime) }}</dd></div>
+        <div class="col-span-2"><dt class="text-xs text-slate-500">Where</dt><dd>{{ b.slot.branch.name }} · {{ b.slot.room.roomNumber }}</dd></div>
+        <div class="col-span-2"><dt class="text-xs text-slate-500">Reason for visit</dt><dd>{{ b.complaintNotes || '—' }}</dd></div>
+      </dl>
+    } @else {
+      <p class="text-sm text-slate-600">{{ lookupError() }}</p>
+      <p class="mt-2 text-xs text-slate-500">You can only look up your own bookings, e.g. BK-000001.</p>
+    }
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="closeLookup()">Close</button>
+    </ng-container>
+  </app-dialog>
+}

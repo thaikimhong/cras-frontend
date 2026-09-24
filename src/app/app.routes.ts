@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guards';
 import { AuthLayout } from './core/layout/auth-layout/auth-layout';
 import { AppLayout } from './core/layout/app-layout/app-layout';
+import { PatientLayout } from './core/layout/patient-layout/patient-layout';
 import { NAV_GROUPS } from './core/layout/nav';
 
 const placeholder = () => import('./features/placeholder/placeholder').then((m) => m.Placeholder);
@@ -10,9 +11,13 @@ const doctorForm = () => import('./features/doctors/doctor-form/doctor-form').th
 const departmentForm = () =>
   import('./features/departments/department-form/department-form').then((m) => m.DepartmentForm);
 const userForm = () => import('./features/users/user-form/user-form').then((m) => m.UserForm);
+const roomForm = () => import('./features/rooms/room-form/room-form').then((m) => m.RoomForm);
+const slotForm = () => import('./features/schedules/slot-form/slot-form').then((m) => m.SlotForm);
+const myVisits = () => import('./features/portal/my-visits/my-visits').then((m) => m.MyVisits);
+const paymentForm = () => import('./features/payments/payment-form/payment-form').then((m) => m.PaymentForm);
 
 /** Sidebar paths that already have a real page. */
-const BUILT = new Set(['/dashboard', '/branches', '/doctors', '/users']);
+const BUILT = new Set(['/dashboard', '/branches', '/doctors', '/users', '/rooms', '/schedules', '/bookings', '/payments', '/reports']);
 
 /** Sidebar pages that don't have a design yet. */
 const pendingPages: Routes = NAV_GROUPS.flatMap((g) => g.items)
@@ -38,9 +43,31 @@ export const routes: Routes = [
     ],
   },
   {
+    // Patient portal: top navigation, patient-only.
+    path: 'portal',
+    component: PatientLayout,
+    canActivate: [authGuard, roleGuard(['patient'])],
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'book' },
+      {
+        path: 'book',
+        title: 'Book a Visit · CRAS',
+        loadComponent: () => import('./features/portal/book-visit/book-visit').then((m) => m.BookVisit),
+      },
+      { path: 'bookings', title: 'My Bookings · CRAS', data: { mode: 'upcoming' }, loadComponent: myVisits },
+      { path: 'history', title: 'Visit History · CRAS', data: { mode: 'history' }, loadComponent: myVisits },
+      {
+        path: 'profile',
+        title: 'My Profile · CRAS',
+        loadComponent: () => import('./features/portal/profile/profile').then((m) => m.Profile),
+      },
+    ],
+  },
+  {
+    // Staff area (sidebar). Patients are sent to the portal.
     path: '',
     component: AppLayout,
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(['admin', 'receptionist', 'doctor'])],
     children: [
       {
         path: 'dashboard',
@@ -94,6 +121,69 @@ export const routes: Routes = [
           { path: 'new', title: 'Create User · CRAS', loadComponent: userForm },
           { path: ':id/edit', title: 'Edit User · CRAS', loadComponent: userForm },
         ],
+      },
+      {
+        path: 'rooms',
+        canActivate: [roleGuard(['admin'])],
+        children: [
+          {
+            path: '',
+            title: 'Rooms · CRAS',
+            loadComponent: () => import('./features/rooms/room-list/room-list').then((m) => m.RoomList),
+          },
+          { path: 'new', title: 'Create Room · CRAS', loadComponent: roomForm },
+          { path: ':id/edit', title: 'Edit Room · CRAS', loadComponent: roomForm },
+        ],
+      },
+      {
+        // Reads: any staff role + doctors (own slots). Writes: admin/receptionist.
+        path: 'schedules',
+        canActivate: [roleGuard(['admin', 'receptionist', 'doctor'])],
+        children: [
+          {
+            path: '',
+            title: 'Schedules & Slots · CRAS',
+            loadComponent: () => import('./features/schedules/slot-list/slot-list').then((m) => m.SlotList),
+          },
+          { path: 'new', title: 'Create Time Slot · CRAS', canActivate: [roleGuard(['admin', 'receptionist'])], loadComponent: slotForm },
+          { path: ':id/edit', title: 'Edit Time Slot · CRAS', canActivate: [roleGuard(['admin', 'receptionist'])], loadComponent: slotForm },
+        ],
+      },
+      {
+        path: 'bookings',
+        canActivate: [roleGuard(['admin', 'receptionist'])],
+        children: [
+          {
+            path: '',
+            title: 'Booking Tracking · CRAS',
+            loadComponent: () => import('./features/bookings/booking-list/booking-list').then((m) => m.BookingList),
+          },
+          {
+            // POST /bookings on behalf of a patient (patients book in the portal).
+            path: 'new',
+            title: 'New Booking · CRAS',
+            loadComponent: () => import('./features/bookings/booking-form/booking-form').then((m) => m.BookingForm),
+          },
+        ],
+      },
+      {
+        path: 'payments',
+        canActivate: [roleGuard(['admin', 'receptionist'])],
+        children: [
+          {
+            path: '',
+            title: 'Payments · CRAS',
+            loadComponent: () => import('./features/payments/payment-list/payment-list').then((m) => m.PaymentList),
+          },
+          { path: 'new', title: 'Record Payment · CRAS', loadComponent: paymentForm },
+          { path: ':id/edit', title: 'Payment · CRAS', loadComponent: paymentForm },
+        ],
+      },
+      {
+        path: 'reports',
+        title: 'Reports · CRAS',
+        canActivate: [roleGuard(['admin'])],
+        loadComponent: () => import('./features/reports/reports').then((m) => m.Reports),
       },
       ...pendingPages,
     ],

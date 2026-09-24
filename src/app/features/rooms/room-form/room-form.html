@@ -1,0 +1,77 @@
+<app-page-header
+  [title]="isEdit() ? 'Edit Room' : 'Create Room'"
+  [subtitle]="original() ? 'Update ' + original()!.roomNumber + ' at ' + original()!.branch.name + '.' : 'Add a consultation room or exam bay to a clinic branch.'"
+  [back]="{ label: 'Back to Rooms', link: '/rooms' }"
+  [crumbs]="[{ label: 'Admin' }, { label: 'Clinic Management' }, { label: 'Rooms', link: '/rooms' }, { label: isEdit() ? 'Edit Room' : 'Create Room' }]"
+/>
+
+@if (loadError(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <a routerLink="/rooms" class="font-medium underline">Back to list</a>
+  </app-alert>
+} @else {
+  <form class="card mt-5" [class.opacity-60]="loading()" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="flex flex-wrap items-start justify-between gap-3 rounded-t-2xl border-b border-slate-100 bg-slate-50/60 px-6 py-4">
+      <div class="flex items-start gap-3">
+        <span class="rounded-lg bg-brand-50 p-2 text-brand-600"><svg lucideDoorClosed [size]="20"></svg></span>
+        <div>
+          <h2 class="font-semibold text-slate-900">Room Details</h2>
+          <p class="text-sm text-slate-500">Room identification and physical branch location.</p>
+        </div>
+      </div>
+      <p class="text-xs text-slate-500">Fields marked with <span class="text-red-500">*</span> are mandatory</p>
+    </div>
+
+    <div class="space-y-5 p-6">
+      @if (saveError(); as message) {
+        <app-alert [message]="message" />
+      }
+
+      <div class="grid gap-5 md:grid-cols-2">
+        <div>
+          <label for="roomNumber" class="form-label">Room Name / Number <span class="text-red-500">*</span></label>
+          <input id="roomNumber" formControlName="roomNumber" maxlength="20" placeholder="e.g. Room 101" class="form-input" [class.is-invalid]="invalid('roomNumber')" />
+          @if (invalid('roomNumber')) {
+            <p class="form-error">Room number is required (max 20 characters).</p>
+          } @else {
+            <p class="form-hint">Label shown on schedules. Must be unique within the branch.</p>
+          }
+        </div>
+
+        <div>
+          <label for="branchId" class="form-label">Branch <span class="text-red-500">*</span></label>
+          <select id="branchId" formControlName="branchId" class="form-input" [class.is-invalid]="invalid('branchId')">
+            <option value="">Select branch</option>
+            @for (b of branches(); track b.id) {
+              <option [value]="b.id">{{ b.name }}</option>
+            }
+          </select>
+          @if (invalid('branchId')) { <p class="form-error">Choose a branch.</p> }
+          @else { <p class="form-hint">Clinic branch where this room is located.</p> }
+        </div>
+
+        <div>
+          <label for="floor" class="form-label">Floor / Wing</label>
+          <input id="floor" formControlName="floor" maxlength="20" placeholder="e.g. 1st Floor" class="form-input" />
+          <p class="form-hint">Helps staff and patients find the room.</p>
+        </div>
+      </div>
+
+      <div>
+        <label for="description" class="form-label">Description</label>
+        <textarea id="description" rows="3" formControlName="description" placeholder="e.g. General consultation room" class="form-input"></textarea>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
+      <a routerLink="/rooms" class="btn-secondary">Cancel</a>
+      <button type="submit" class="btn-primary px-6" [disabled]="saving() || loading()">
+        @if (saving()) {
+          <svg lucideLoaderCircle [size]="16" class="animate-spin"></svg> Saving…
+        } @else {
+          {{ isEdit() ? 'Save Changes' : 'Save' }}
+        }
+      </button>
+    </div>
+  </form>
+}

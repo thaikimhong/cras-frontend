@@ -45,14 +45,11 @@ export class BranchList {
   protected readonly branchCode = branchCode;
 
   protected readonly branches = signal<Branch[]>([]);
-  /** Rooms/doctors only feed the counts; if they fail the list still shows. */
   private readonly rooms = signal<Room[] | null>(null);
   private readonly doctors = signal<Doctor[] | null>(null);
-
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly syncedAt = signal<Date | null>(null);
-  /** Success message handed over by the create/edit page. */
   protected readonly flash = signal<string | null>(
     (inject(Router).currentNavigation()?.extras.state?.['flash'] as string | undefined) ?? null,
   );
@@ -88,8 +85,6 @@ export class BranchList {
     });
   }
 
-  // --- Counts ------------------------------------------------------------------
-
   private countBy<T>(items: T[] | null, branchId: (item: T) => number | undefined): Map<number, number> | null {
     if (!items) return null;
     const counts = new Map<number, number>();
@@ -104,8 +99,6 @@ export class BranchList {
   protected readonly doctorCounts = computed(() => this.countBy(this.doctors(), (d) => d.branch?.id));
   protected readonly totalRooms = computed(() => this.rooms()?.length ?? null);
   protected readonly totalDoctors = computed(() => this.doctors()?.length ?? null);
-
-  // --- Search + pagination (client-side: the API returns every branch) --------
 
   protected readonly filtered = computed(() => {
     const q = this.search().trim().toLowerCase();

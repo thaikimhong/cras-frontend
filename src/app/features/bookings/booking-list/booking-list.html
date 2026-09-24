@@ -1,0 +1,221 @@
+<app-page-header
+  [title]="isPatient() ? 'My Bookings' : 'Booking Tracking'"
+  [subtitle]="isPatient() ? 'Your appointments at the clinic.' : 'Track and process patient appointments across clinic branches.'"
+  [crumbs]="[{ label: isPatient() ? 'Patient' : 'Admin' }, { label: 'Operations' }, { label: 'Booking Tracking' }]"
+>
+  <a routerLink="/bookings/new" class="btn-primary"><svg lucidePlus [size]="18"></svg> New Booking</a>
+</app-page-header>
+
+@if (flash(); as message) {
+  <app-alert class="mt-5 block" type="success" [message]="message" dismissible (dismiss)="flash.set(null)" />
+}
+@if (error(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <button type="button" class="font-medium underline" (click)="load()">Retry</button>
+  </app-alert>
+}
+@if (actionError(); as message) {
+  <app-alert class="mt-5 block" [message]="message" dismissible (dismiss)="actionError.set(null)" />
+}
+
+<div class="card mt-5 flex flex-wrap gap-3 p-3 text-sm">
+  <span class="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-slate-700">
+    <svg lucideCalendarCheck [size]="16" class="text-slate-500"></svg>
+    {{ date() ? 'Bookings on ' + dayLabel(date()) : 'All Bookings' }} <strong class="text-base text-slate-900">{{ counts().total }}</strong>
+  </span>
+  <span class="rounded-lg bg-blue-50 px-3 py-2 text-blue-800">Upcoming / Arrived <strong>{{ counts().active }}</strong></span>
+  <span class="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">Completed <strong>{{ counts().completed }}</strong></span>
+  <span class="rounded-lg bg-red-50 px-3 py-2 text-red-700">Cancelled / No-Show <strong>{{ counts().closed }}</strong></span>
+</div>
+
+<div class="card mt-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]">
+  <div class="relative">
+    <svg lucideSearch [size]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"></svg>
+    <input
+      type="search"
+      [placeholder]="isPatient() ? 'Search booking ID, doctor, room...' : 'Search patient, booking ID, doctor...'"
+      class="form-input !mt-0 pl-9"
+      [value]="search()"
+      (input)="search.set($any($event.target).value); paging.reset()"
+    />
+  </div>
+  <select class="form-input !mt-0" aria-label="Filter by doctor" [value]="doctorFilter() ?? ''" (change)="setLocal(doctorFilter, $any($event.target).value)">
+    <option value="">All Doctors</option>
+    @for (d of doctorOptions(); track d.id) {
+      <option [value]="d.id">{{ d.fullName }}</option>
+    }
+  </select>
+  <select class="form-input !mt-0" aria-label="Filter by department" [value]="departmentFilter() ?? ''" (change)="setLocal(departmentFilter, $any($event.target).value)">
+    <option value="">All Departments</option>
+    @for (d of departmentOptions(); track d.id) {
+      <option [value]="d.id">{{ d.name }}</option>
+    }
+  </select>
+  <select class="form-input !mt-0" aria-label="Filter by status" [value]="statusFilter()" (change)="setStatus($any($event.target).value)">
+    <option value="">All Statuses</option>
+    @for (s of statusOptions; track s.value) {
+      <option [value]="s.value">{{ s.label }}</option>
+    }
+  </select>
+  <input type="date" class="form-input !mt-0" aria-label="Appointment date" [value]="date()" (change)="setDate($any($event.target).value)" />
+  <div class="flex items-center gap-2">
+    <button type="button" class="btn-secondary" (click)="resetFilters()">Reset</button>
+    <button type="button" class="btn-secondary px-3" aria-label="Refresh" [disabled]="loading()" (click)="load()">
+      <svg lucideRefreshCw [size]="16" [class.animate-spin]="loading()"></svg>
+    </button>
+  </div>
+</div>
+@if (!date()) {
+  <p class="mt-2 text-sm text-slate-500">Showing bookings for <strong>all dates</strong>.</p>
+}
+
+<div class="card mt-4 overflow-hidden" [class.opacity-60]="loading() && bookings().length > 0">
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[960px] text-sm">
+      <thead class="border-b border-slate-100 bg-slate-50/60">
+        <tr>
+          <th class="th pl-5">No.</th>
+          <th class="th">Booking ID</th>
+          @if (isStaff()) { <th class="th">Patient</th> }
+          <th class="th">Doctor &amp; Department</th>
+          <th class="th">Date &amp; Time</th>
+          <th class="th">Status</th>
+          <th class="th">Payment</th>
+          <th class="th pr-5 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        @if (loading() && bookings().length === 0) {
+          <tr><td colspan="8" class="td py-12 text-center text-slate-500">Loading bookings…</td></tr>
+        } @else {
+          @for (b of paging.rows(); track b.id; let i = $index) {
+            <tr class="hover:bg-slate-50/50">
+              <td class="td pl-5 text-slate-500">{{ paging.offset() + i + 1 }}</td>
+              <td class="td font-semibold whitespace-nowrap text-brand-600">#{{ b.id }}</td>
+              @if (isStaff()) {
+                <td class="td">
+                  <div class="flex items-center gap-2.5">
+                    <app-avatar [name]="b.patient.fullName" />
+                    <div>
+                      <p class="font-medium" [class]="b.status === 'cancelled' ? 'text-slate-400' : 'text-slate-800'">{{ b.patient.fullName }}</p>
+                      <p class="text-xs text-slate-400">&#64;{{ b.patient.username }}</p>
+                    </div>
+                  </div>
+                </td>
+              }
+              <td class="td">
+                <p class="font-medium text-slate-800">{{ b.slot.doctor.fullName }}</p>
+                <p class="text-xs text-slate-400">{{ b.slot.department?.name ?? '—' }}</p>
+              </td>
+              <td class="td whitespace-nowrap">
+                <p class="text-slate-800">{{ dayLabel(b.slot.appointmentDate) }} · {{ clockTime(b.slot.startTime) }}</p>
+                <p class="text-xs text-slate-500">
+                  {{ b.slot.room.roomNumber }}
+                  <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{{ minutesBetween(b.slot.startTime, b.slot.endTime) }}m</span>
+                </p>
+              </td>
+              <td class="td"><app-booking-status-badge [status]="b.status" /></td>
+              <td class="td">
+                <app-payment-status-badge [status]="b.payment?.paymentStatus ?? null" />
+                @if (b.payment) {
+                  <p class="mt-0.5 text-xs text-slate-500">$ {{ b.payment.amount }}</p>
+                }
+              </td>
+              <td class="td pr-5 text-right whitespace-nowrap">
+                @for (action of actionsFor(b); track action) {
+                  <button
+                    type="button"
+                    class="ml-1 rounded-lg px-2.5 py-1 text-xs font-semibold disabled:opacity-50"
+                    [class]="
+                      action === 'check-in' || action === 'complete'
+                        ? 'bg-brand-600 text-white hover:bg-brand-700'
+                        : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
+                    "
+                    [disabled]="busyId() === b.id"
+                    (click)="run(b, action)"
+                  >
+                    {{ actionLabels[action] }}
+                  </button>
+                }
+                <button type="button" class="ml-1 px-1.5 text-xs font-medium text-brand-600 hover:underline" (click)="viewing.set(b)">Details</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="td py-12 text-center text-slate-500">
+                No bookings {{ date() ? 'on ' + dayLabel(date()) : '' }} match these filters.
+                <a routerLink="/bookings/new" class="ml-1 font-medium text-brand-600 hover:underline">{{ isPatient() ? 'Book an appointment' : 'Create a booking' }}</a>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination
+    noun="bookings"
+    [page]="paging.page()"
+    [pageSize]="paging.pageSize()"
+    [total]="paging.total()"
+    (pageChange)="paging.setPage($event)"
+    (pageSizeChange)="paging.setPageSize($event)"
+  />
+</div>
+
+@if (viewing(); as b) {
+  <app-dialog [label]="'Booking ' + b.id" (close)="viewing.set(null)">
+    <div dialogHeader>
+      <h2 class="text-lg font-semibold text-slate-900">Booking #{{ b.id }}</h2>
+      <div class="mt-1"><app-booking-status-badge [status]="b.status" /></div>
+    </div>
+    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+      <div><dt class="text-xs text-slate-500">Patient</dt><dd>{{ b.patient.fullName }} <span class="text-slate-400">&#64;{{ b.patient.username }}</span></dd></div>
+      <div><dt class="text-xs text-slate-500">Doctor</dt><dd>{{ b.slot.doctor.fullName }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Department</dt><dd>{{ b.slot.department?.name ?? '—' }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Branch / Room</dt><dd>{{ b.slot.branch.name }} · {{ b.slot.room.roomNumber }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Date</dt><dd>{{ dayLabel(b.slot.appointmentDate) }} {{ b.slot.appointmentDate.slice(0, 4) }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Time</dt><dd>{{ clockTime(b.slot.startTime) }} – {{ clockTime(b.slot.endTime) }}</dd></div>
+      <div class="col-span-2"><dt class="text-xs text-slate-500">Reason for visit</dt><dd class="whitespace-pre-line">{{ b.complaintNotes || '—' }}</dd></div>
+      <div>
+        <dt class="text-xs text-slate-500">Payment</dt>
+        <dd class="mt-0.5 flex items-center gap-2">
+          <app-payment-status-badge [status]="b.payment?.paymentStatus ?? null" />
+          @if (b.payment) { <span>$ {{ b.payment.amount }}</span> }
+        </dd>
+      </div>
+      <div><dt class="text-xs text-slate-500">Booked</dt><dd>{{ b.createdAt.slice(0, 10) }}</dd></div>
+    </dl>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="viewing.set(null)">Close</button>
+      @if (isStaff()) {
+        @if (b.payment) {
+          <a [routerLink]="['/payments', b.payment.id, 'edit']" class="btn-primary">View Payment</a>
+        } @else if (b.status !== 'cancelled') {
+          <a routerLink="/payments/new" [queryParams]="{ bookingId: b.id }" class="btn-primary">Record Payment</a>
+        }
+      }
+    </ng-container>
+  </app-dialog>
+}
+
+@if (confirming(); as c) {
+  <app-dialog [label]="actionLabels[c.action] + ' booking'" [width]="440" (close)="confirming.set(null)">
+    <h2 dialogHeader class="text-lg font-semibold text-slate-900">
+      {{ c.action === 'cancel' ? 'Cancel' : 'Mark as no-show:' }} booking #{{ c.booking.id }}?
+    </h2>
+    <p class="text-sm text-slate-600">
+      @if (c.action === 'cancel') {
+        The appointment with {{ c.booking.slot.doctor.fullName }} on {{ dayLabel(c.booking.slot.appointmentDate) }} at
+        {{ clockTime(c.booking.slot.startTime) }} is cancelled and the time slot becomes available again.
+      } @else {
+        {{ c.booking.patient.fullName }} did not arrive for this appointment. This can't be undone.
+      }
+    </p>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="confirming.set(null)">Keep booking</button>
+      <button type="button" class="btn-primary !bg-red-600 hover:!bg-red-700" (click)="perform(c.booking, c.action)">
+        {{ c.action === 'cancel' ? 'Cancel Booking' : 'Mark No-Show' }}
+      </button>
+    </ng-container>
+  </app-dialog>
+}

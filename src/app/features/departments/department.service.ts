@@ -3,14 +3,10 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL, unwrap } from '../../core/api/api';
 import { ApiResponse, Department } from '../../models';
-
-/** Body accepted by POST/PUT /departments — the API rejects any other field. */
 export interface DepartmentPayload {
   name?: string;
   description?: string | null;
 }
-
-/** /departments endpoints (admin only). */
 @Injectable({ providedIn: 'root' })
 export class DepartmentService {
   private readonly http = inject(HttpClient);
@@ -33,7 +29,6 @@ export class DepartmentService {
   }
 }
 
-/** Display code derived from the id, e.g. 1 → `DEP-001` (the API has no code field). */
 export function departmentCode(id: number): string {
   return `DEP-${String(id).padStart(3, '0')}`;
 }

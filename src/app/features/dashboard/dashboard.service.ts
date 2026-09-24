@@ -8,16 +8,6 @@ import { isoDate, minutesBetween } from '../../shared/format';
 
 type BookingAction = 'check-in' | 'complete' | 'no-show';
 
-/**
- * Dashboard data for one day:
- *   slots    ← GET /time-slots?appointmentDate=
- *   bookings ← GET /bookings?appointmentDate=   (admin/receptionist/patient; doctors can't list bookings)
- *   doctors  ← GET /doctors                      (admin only; used for "doctors on duty")
- *   actions  → PUT /bookings/:id/{check-in,complete,no-show}
- *
- * Stat formulas follow the backend's report.service.ts so the numbers match
- * GET /reports/occupancy and /reports/no-show for the same day.
- */
 @Injectable({ providedIn: 'root' })
 export class DashboardService {
   private readonly http = inject(HttpClient);
@@ -30,7 +20,6 @@ export class DashboardService {
 
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
-  /** Booking id whose lifecycle action is in flight. */
   readonly busyBookingId = signal<string | null>(null);
   readonly actionError = signal<string | null>(null);
 
@@ -70,9 +59,6 @@ export class DashboardService {
     this.act(id, 'no-show');
   }
 
-  // --- Derived stats ----------------------------------------------------------
-
-  /** Occupied = booked or completed, out of every slot that day (same rule as the occupancy report). */
   readonly occupancy = computed(() => {
     const slots = this.slots();
     const occupied = slots.filter((s) => s.status === 'booked' || s.status === 'completed').length;
@@ -107,11 +93,6 @@ export class DashboardService {
     };
   });
 
-  /**
-   * Doctors with at least one non-blocked slot that day. The total is every
-   * active doctor when /doctors is available (admin), otherwise just the
-   * doctors appearing in the day's slots.
-   */
   readonly doctorsOnDuty = computed(() => {
     const onDutyIds = new Set(this.slots().filter((s) => s.status !== 'blocked').map((s) => s.doctor.id));
     const onDuty = this.scheduledDoctors().filter((d) => onDutyIds.has(d.id));
@@ -119,7 +100,6 @@ export class DashboardService {
     return { onDuty, totalActive: all ? all.filter((d) => d.isActive).length : this.scheduledDoctors().length };
   });
 
-  /** Doctors who have slots that day, in id order — the schedule panel pages through these. */
   readonly scheduledDoctors = computed(() => {
     const byId = new Map(this.slots().map((s) => [s.doctor.id, s.doctor]));
     return [...byId.values()].sort((a, b) => a.id - b.id);
@@ -136,7 +116,6 @@ export class DashboardService {
   }
 
   bookingForSlot(slotId: number): Booking | undefined {
-    // A cancelled booking frees its slot, so only an active/finished booking "occupies" it.
     return this.bookings().find((b) => b.slot.id === slotId && b.status !== 'cancelled');
   }
 
@@ -145,8 +124,6 @@ export class DashboardService {
     const fromBookings = this.bookings().find((b) => b.slot.doctor.id === doctorId)?.slot.department?.name;
     return fromDoctors ?? fromBookings ?? null;
   }
-
-  // --- Internals ----------------------------------------------------------------
 
   private get<T>(path: string): Observable<T> {
     return this.http.get<ApiResponse<T>>(`${API_URL}${path}`).pipe(unwrap());

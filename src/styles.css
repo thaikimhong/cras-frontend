@@ -25,6 +25,14 @@ body {
   @apply bg-canvas font-sans text-slate-900 antialiased;
 }
 
+/* Scrolls normally (wheel, touch, keyboard) but draws no scrollbar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Shared form + button styles for the CRUD pages. */
 @layer components {
   .form-label {

@@ -7,7 +7,6 @@ export interface Role {
   name: RoleName;
 }
 
-/** `SafeUser` from the API — returned by /users endpoints. */
 export interface User {
   id: number;
   username: string;
@@ -25,7 +24,6 @@ export interface User {
   updatedAt: string;
 }
 
-/** The trimmed user embedded in the login response. */
 export interface AuthUser {
   id: number;
   username: string;
@@ -35,7 +33,6 @@ export interface AuthUser {
   departmentId: number | null;
 }
 
-/** POST /auth/login response data. */
 export interface LoginResult {
   accessToken: string;
   user: AuthUser;
