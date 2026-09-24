@@ -12,7 +12,10 @@ import { LucideLogIn } from '@lucide/angular';
         <svg lucideLogIn [size]="22"></svg>
       </span>
       <p class="text-sm font-medium text-slate-900">{{ message() }}</p>
-      <a routerLink="/login" class="btn-primary">Sign in</a>
+      <div class="flex items-center gap-3">
+        <a routerLink="/login" class="btn-primary">Sign in</a>
+        <a routerLink="/register" class="text-sm font-medium text-slate-600 hover:text-slate-900">Create an account</a>
+      </div>
     </div>
   `,
 })

@@ -18,20 +18,30 @@
         }
       </nav>
 
-      <form class="relative ml-auto hidden max-w-xs flex-1 sm:block" (submit)="$event.preventDefault(); lookup()">
-        <svg lucideSearch [size]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"></svg>
-        <input
-          type="search"
-          aria-label="Find my visit by Booking ID"
-          placeholder="Find my visit by Booking ID..."
-          class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pr-9 pl-9 text-sm placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none"
-          [value]="lookupId()"
-          (input)="lookupId.set($any($event.target).value)"
-        />
-        @if (lookingUp()) {
-          <svg lucideLoaderCircle [size]="16" class="absolute top-1/2 right-3 -translate-y-1/2 animate-spin text-slate-400"></svg>
-        }
-      </form>
+      @if (user()) {
+        <form class="relative ml-auto hidden max-w-xs flex-1 sm:block" (submit)="$event.preventDefault(); lookup()">
+          <svg lucideSearch [size]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"></svg>
+          <input
+            type="search"
+            aria-label="Find my visit by Booking ID"
+            placeholder="Find my visit by Booking ID..."
+            class="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pr-9 pl-9 text-sm placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none"
+            [value]="lookupId()"
+            (input)="lookupId.set($any($event.target).value)"
+          />
+          @if (lookingUp()) {
+            <svg lucideLoaderCircle [size]="16" class="absolute top-1/2 right-3 -translate-y-1/2 animate-spin text-slate-400"></svg>
+          }
+        </form>
+      } @else {
+        <a
+          routerLink="/login"
+          class="ml-auto hidden max-w-xs flex-1 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-700 sm:flex"
+        >
+          <svg lucideSearch [size]="16" class="shrink-0"></svg>
+          Sign in to find your visit
+        </a>
+      }
 
       @if (user(); as u) {
         <div class="relative">
@@ -54,9 +64,14 @@
           }
         </div>
       } @else {
-        <a routerLink="/login" class="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50">
-          <svg lucideLogIn [size]="16"></svg> Sign In
-        </a>
+        <div class="flex items-center gap-1">
+          <a routerLink="/register" class="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900">
+            Create Account
+          </a>
+          <a routerLink="/login" class="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50">
+            <svg lucideLogIn [size]="16"></svg> Sign In
+          </a>
+        </div>
       }
     </div>
   </header>

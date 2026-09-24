@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   LucideArrowRight,
   LucideCircleAlert,
@@ -20,6 +20,7 @@ import { AuthService } from '../../../core/auth/auth.service';
   selector: 'app-login',
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     LucideArrowRight,
     LucideCircleAlert,
     LucideEye,
