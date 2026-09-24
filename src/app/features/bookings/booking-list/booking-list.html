@@ -98,7 +98,10 @@
                     <app-avatar [name]="b.patient.fullName" />
                     <div>
                       <p class="font-medium" [class]="b.status === 'cancelled' ? 'text-slate-400' : 'text-slate-800'">{{ b.patient.fullName }}</p>
-                      <p class="text-xs text-slate-400">&#64;{{ b.patient.username }}</p>
+                      <p class="text-xs text-slate-400">
+                        &#64;{{ b.patient.username }} ·
+                        <a [routerLink]="['/patient-history']" [queryParams]="{ patientId: b.patient.id }" class="text-brand-600 hover:underline">History</a>
+                      </p>
                     </div>
                   </div>
                 </td>

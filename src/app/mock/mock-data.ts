@@ -129,7 +129,7 @@ export const MOCK_TIME_SLOTS: TimeSlot[] = [
 export const MOCK_BOOKINGS: Booking[] = [
   {
     id: 'BK-000001',
-    patient: { id: 5, username: 'mony', fullName: 'Mony Heng' },
+    patient: { id: 5, username: 'mony', fullName: 'Mony Heng', tel: '012345678' },
     slot: {
       id: 1,
       doctor: { id: 3, fullName: 'Dr. Visal Sok' },
