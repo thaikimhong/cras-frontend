@@ -1,13 +1,7 @@
 import { LowerCasePipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import {
-  AbstractControl,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { LucideLoaderCircle, LucideShieldCheck, LucideUserRound } from '@lucide/angular';
@@ -16,6 +10,7 @@ import { Branch, Department, RoleName, User } from '../../../models';
 import { optionalFields } from '../../../shared/list';
 import { Alert } from '../../../shared/ui/alert';
 import { PageHeader } from '../../../shared/ui/page-header';
+import { passwordsMatch } from '../../../shared/validators';
 import { BranchService } from '../../branches/branch.service';
 import { DepartmentService } from '../../departments/department.service';
 import {
@@ -33,12 +28,6 @@ const OPTIONAL = ['email', 'tel', 'gender', 'dateOfBirth', 'specialization', 'de
  * can't show it — and must never send it, or it would wipe the stored value.
  */
 const OPTIONAL_ON_UPDATE = ['email', 'tel', 'gender', 'dateOfBirth', 'specialization'] as const;
-
-function passwordsMatch(group: AbstractControl): ValidationErrors | null {
-  const password = group.get('password')?.value;
-  const confirm = group.get('confirmPassword')?.value;
-  return (password || confirm) && password !== confirm ? { mismatch: true } : null;
-}
 
 @Component({
   selector: 'app-user-form',

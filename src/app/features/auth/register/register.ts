@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideArrowRight,
@@ -15,12 +15,7 @@ import {
 } from '@lucide/angular';
 import { apiErrorMessage } from '../../../core/api/api';
 import { AuthService } from '../../../core/auth/auth.service';
-
-function passwordsMatch(control: AbstractControl): ValidationErrors | null {
-  const password = control.get('password')?.value;
-  const confirmPassword = control.get('confirmPassword')?.value;
-  return password === confirmPassword ? null : { passwordMismatch: true };
-}
+import { passwordsMatch } from '../../../shared/validators';
 
 @Component({
   selector: 'app-register',
@@ -67,7 +62,7 @@ export class Register {
 
   protected showMismatch(): boolean {
     const confirmPassword = this.form.controls.confirmPassword;
-    return this.form.hasError('passwordMismatch') && confirmPassword.touched;
+    return this.form.hasError('mismatch') && confirmPassword.touched;
   }
 
   protected submit(): void {
@@ -80,12 +75,20 @@ export class Register {
     this.submitting.set(true);
     this.errorMessage.set(null);
 
-    this.auth.register({ fullName, tel, username, password, ...(email ? { email } : {}) }).subscribe({
-      next: () => this.router.navigateByUrl('/portal'),
-      error: (err: unknown) => {
-        this.errorMessage.set(apiErrorMessage(err));
-        this.submitting.set(false);
-      },
-    });
+    this.auth
+      .register({
+        fullName: fullName.trim(),
+        tel: tel.trim(),
+        username: username.trim(),
+        password,
+        ...(email.trim() ? { email: email.trim() } : {}),
+      })
+      .subscribe({
+        next: () => this.router.navigateByUrl('/portal'),
+        error: (err: unknown) => {
+          this.errorMessage.set(apiErrorMessage(err));
+          this.submitting.set(false);
+        },
+      });
   }
 }
