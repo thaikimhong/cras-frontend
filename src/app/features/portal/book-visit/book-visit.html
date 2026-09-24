@@ -84,8 +84,12 @@
                 <p class="mt-1.5 text-sm font-medium text-brand-700">
                   Next free slot: {{ clockTime(next.startTime) }} · {{ d.freeCount }} open
                 </p>
-              } @else {
+              } @else if (d.unavailableReason === 'booked') {
                 <p class="mt-1.5 text-sm font-medium text-red-600">Fully booked</p>
+              } @else if (d.unavailableReason === 'past') {
+                <p class="mt-1.5 text-sm font-medium text-slate-500">No more slots today</p>
+              } @else {
+                <p class="mt-1.5 text-sm font-medium text-slate-500">No open slots</p>
               }
             </div>
           </button>

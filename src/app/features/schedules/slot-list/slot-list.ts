@@ -13,7 +13,7 @@ import {
 import { apiErrorMessage } from '../../../core/api/api';
 import { AuthService } from '../../../core/auth/auth.service';
 import { Booking, Doctor, TimeSlot, TimeSlotStatus } from '../../../models';
-import { injectFlash } from '../../../shared/flash';
+import { injectFlash, injectNavDate } from '../../../shared/flash';
 import { dayLabel, isoDate, minutesBetween, shortTime } from '../../../shared/format';
 import { clientPaging, matches } from '../../../shared/list';
 import { Alert } from '../../../shared/ui/alert';
@@ -77,7 +77,7 @@ export class SlotList implements OnInit {
   protected readonly actionError = signal<string | null>(null);
   protected readonly flash = injectFlash();
 
-  protected readonly date = signal(isoDate());
+  protected readonly date = signal(injectNavDate() ?? isoDate());
   protected readonly doctorFilter = signal<number | null>(null);
   protected readonly roomFilter = signal<number | null>(null);
   protected readonly statusFilter = signal<TimeSlotStatus | ''>('');
