@@ -20,6 +20,8 @@ interface DoctorCard {
   rooms: string[];
   freeCount: number;
   nextFree: TimeSlot | null;
+  /** Why there's no free slot, when freeCount is 0 — for the right message instead of a blanket "Fully booked". */
+  unavailableReason: 'booked' | 'past' | 'closed' | null;
 }
 
 const NOON = '12:00';
@@ -84,14 +86,19 @@ export class BookVisit {
     const byDoctor = new Map<number, TimeSlot[]>();
     for (const s of this.slots()) byDoctor.set(s.doctor.id, [...(byDoctor.get(s.doctor.id) ?? []), s]);
     const cards = [...byDoctor.values()].map((slots) => {
-      const free = slots.filter((s) => this.stateOf(s) !== 'taken' && this.stateOf(s) !== 'blocked' && this.inTimeFilter(s));
+      const relevant = slots.filter((s) => this.inTimeFilter(s));
+      const free = relevant.filter((s) => this.stateOf(s) !== 'taken' && this.stateOf(s) !== 'blocked');
+      const hasReservedSlot = relevant.some((s) => s.status === 'booked');
+      const allJustPassed =
+        free.length === 0 && !hasReservedSlot && this.date() === this.today && relevant.every((s) => s.status === 'available');
       return {
         id: slots[0].doctor.id,
         fullName: slots[0].doctor.fullName,
         rooms: [...new Set(slots.map((s) => s.room.roomNumber))],
         freeCount: free.length,
         nextFree: free[0] ?? null,
-      };
+        unavailableReason: hasReservedSlot ? 'booked' : allJustPassed ? 'past' : relevant.length > 0 ? 'closed' : null,
+      } satisfies DoctorCard;
     });
     return cards
       .filter((c) => !this.onlyFree() || c.freeCount > 0)
