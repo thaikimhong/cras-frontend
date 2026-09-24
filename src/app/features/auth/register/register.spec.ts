@@ -89,6 +89,26 @@ describe('Register page', () => {
     });
   });
 
+  it('trims fullName/tel/username/email before sending, so login with the typed username matches', () => {
+    const { submit, type } = render();
+    type('#fullName', '  Fresh Patient  ');
+    type('#tel', ' 012345678 ');
+    type('#username', ' freshpatient ');
+    type('#email', ' fresh@example.com ');
+    type('#password', 'Passw0rd!');
+    type('#confirmPassword', 'Passw0rd!');
+    submit();
+
+    const req = backend.expectOne(`${API_URL}/auth/register`);
+    expect(req.request.body).toEqual({
+      fullName: 'Fresh Patient',
+      tel: '012345678',
+      username: 'freshpatient',
+      email: 'fresh@example.com',
+      password: 'Passw0rd!',
+    });
+  });
+
   it('registers and navigates to the patient portal on success', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const { submit, fillValid } = render();

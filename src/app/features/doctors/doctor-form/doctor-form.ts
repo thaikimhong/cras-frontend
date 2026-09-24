@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { LucideLoaderCircle, LucideStethoscope } from '@lucide/angular';
@@ -8,17 +8,13 @@ import { Branch, Department, Doctor } from '../../../models';
 import { optionalFields } from '../../../shared/list';
 import { Alert } from '../../../shared/ui/alert';
 import { PageHeader } from '../../../shared/ui/page-header';
+import { passwordsMatch } from '../../../shared/validators';
 import { BranchService } from '../../branches/branch.service';
 import { DepartmentService } from '../../departments/department.service';
 import { CreateDoctorPayload, DoctorService, UpdateDoctorPayload } from '../doctor.service';
 
 const OPTIONAL = ['email', 'tel', 'gender', 'dateOfBirth', 'specialization', 'description'] as const;
 
-function passwordsMatch(group: AbstractControl): ValidationErrors | null {
-  const password = group.get('password')?.value;
-  const confirm = group.get('confirmPassword')?.value;
-  return password && confirm && password !== confirm ? { mismatch: true } : null;
-}
 @Component({
   selector: 'app-doctor-form',
   imports: [ReactiveFormsModule, RouterLink, Alert, PageHeader, LucideLoaderCircle, LucideStethoscope],
