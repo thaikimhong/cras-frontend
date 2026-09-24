@@ -1,0 +1,306 @@
+@if (booked(); as b) {
+  <app-alert
+    class="mb-5 block"
+    type="success"
+    [message]="'Booked! Your booking ID is #' + b.id + ' — ' + b.slot.doctor.fullName + ', ' + dayLabel(b.slot.appointmentDate) + ' at ' + clockTime(b.slot.startTime) + ' (' + b.slot.room.roomNumber + ').'"
+    dismissible
+    (dismiss)="booked.set(null)"
+  />
+}
+@if (error(); as message) {
+  <app-alert class="mb-5 block" [message]="message">
+    <button type="button" class="font-medium underline" (click)="load()">Retry</button>
+  </app-alert>
+}
+
+<div class="grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)_minmax(0,1.15fr)]">
+  <!-- Filters -->
+  <aside class="card flex h-fit flex-col gap-5 p-5">
+    <h2 class="text-lg font-semibold text-slate-900">Find a doctor</h2>
+
+    <div>
+      <label for="date" class="text-xs font-semibold tracking-wider text-slate-500 uppercase">Date</label>
+      <input id="date" type="date" class="form-input" [min]="today" [value]="date()" (change)="setDate($any($event.target).value)" />
+    </div>
+
+    <div class="space-y-2 text-sm">
+      <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5" [class.bg-brand-50]="onlyFree()">
+        <input type="checkbox" class="size-4 accent-brand-600" [checked]="onlyFree()" (change)="onlyFree.set($any($event.target).checked)" />
+        Only show free slots
+      </label>
+      <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5" [class.bg-brand-50]="morning()">
+        <input type="checkbox" class="size-4 accent-brand-600" [checked]="morning()" (change)="morning.set($any($event.target).checked)" />
+        Morning (08:00 – 12:00)
+      </label>
+      <label class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5" [class.bg-brand-50]="afternoon()">
+        <input type="checkbox" class="size-4 accent-brand-600" [checked]="afternoon()" (change)="afternoon.set($any($event.target).checked)" />
+        Afternoon (13:00 – 17:00)
+      </label>
+    </div>
+
+    <div class="rounded-xl bg-slate-50 p-3.5 text-xs text-slate-600">
+      <p class="font-semibold tracking-wider text-brand-700 uppercase">Clinic hours</p>
+      <p class="mt-1.5">Mon – Sat · 08:00 – 17:00</p>
+      <p class="mt-1">Every visit is one time slot. Your booking is confirmed straight away, and you can cancel it any time before you check in.</p>
+    </div>
+
+    <div class="mt-auto space-y-2">
+      <button type="button" class="btn-primary w-full" [disabled]="loading()" (click)="load()">Apply filters</button>
+      <button type="button" class="btn-secondary w-full" (click)="reset()">Reset</button>
+    </div>
+  </aside>
+
+  <!-- Step 1: doctor -->
+  <section class="flex flex-col gap-5">
+    <div class="card p-5">
+      <h2 class="flex items-center gap-2.5 text-lg font-semibold text-slate-900">
+        <span class="flex size-6 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">1</span>
+        Choose a doctor
+      </h2>
+      <p class="mt-1 text-sm text-slate-500">
+        {{ loading() ? 'Loading…' : doctors().length + ' doctor' + (doctors().length === 1 ? '' : 's') + ' available on ' + dayLabel(date()) }}
+      </p>
+
+      <div class="mt-4 space-y-3" [class.opacity-50]="loading()">
+        @for (d of doctors(); track d.id) {
+          <button
+            type="button"
+            class="flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors"
+            [class]="
+              d.id === doctorId()
+                ? 'border-brand-600 bg-brand-50/40 ring-1 ring-brand-600'
+                : d.freeCount > 0
+                  ? 'border-slate-200 hover:border-brand-300'
+                  : 'border-slate-200 bg-slate-50'
+            "
+            [attr.aria-pressed]="d.id === doctorId()"
+            (click)="chooseDoctor(d.id)"
+          >
+            <app-avatar [name]="d.fullName" [size]="40" />
+            <div class="min-w-0 flex-1">
+              <p class="font-semibold text-slate-900">{{ d.fullName }}</p>
+              <p class="text-sm text-slate-500">{{ d.rooms.join(', ') }}</p>
+              @if (d.nextFree; as next) {
+                <p class="mt-1.5 text-sm font-medium text-brand-700">
+                  Next free slot: {{ clockTime(next.startTime) }} · {{ d.freeCount }} open
+                </p>
+              } @else {
+                <p class="mt-1.5 text-sm font-medium text-red-600">Fully booked</p>
+              }
+            </div>
+          </button>
+        } @empty {
+          @if (!loading()) {
+            <p class="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+              No doctors have {{ onlyFree() ? 'free ' : '' }}slots on {{ dayLabel(date()) }}. Try another date.
+            </p>
+          }
+        }
+      </div>
+    </div>
+
+    <!-- Upcoming visit -->
+    <div class="card p-5">
+      <p class="text-xs font-semibold tracking-wider text-slate-500 uppercase">Your upcoming visit</p>
+      @if (cancelError(); as message) {
+        <app-alert class="mt-3 block" [message]="message" dismissible (dismiss)="cancelError.set(null)" />
+      }
+      @if (nextVisit(); as v) {
+        <div class="mt-3 flex items-center gap-3">
+          <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[11px] font-bold text-brand-700">
+            {{ v.slot.room.roomNumber.replace('Room ', '') }}
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="font-semibold text-slate-900">{{ dayLabel(v.slot.appointmentDate) }} · {{ clockTime(v.slot.startTime) }}</p>
+            <p class="text-sm text-slate-500">{{ v.slot.doctor.fullName }} · <span class="text-brand-600">#{{ v.id }}</span></p>
+          </div>
+          <div class="text-right">
+            <app-booking-status-badge [status]="v.status" />
+            @if (v.status !== 'arrived') {
+              <button type="button" class="mt-1 block w-full text-right text-xs font-medium text-red-600 hover:underline" (click)="cancelling.set(v)">Cancel</button>
+            }
+          </div>
+        </div>
+      } @else {
+        <p class="mt-2 text-sm text-slate-500">No upcoming visits.</p>
+      }
+    </div>
+  </section>
+
+  <!-- Steps 2 & 3 -->
+  <section class="flex flex-col gap-5 lg:col-span-2 xl:col-span-1">
+    <div class="card p-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 class="flex items-center gap-2.5 text-lg font-semibold text-slate-900">
+            <span class="flex size-6 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">2</span>
+            Pick a time{{ slotMinutes() ? ' — ' + slotMinutes() + '-minute slots' : '' }}
+          </h2>
+          @if (doctor(); as d) {
+            <p class="mt-1 text-sm text-slate-500">{{ d.fullName }} · {{ d.rooms.join(', ') }} · {{ dayLabel(date()) }}</p>
+          }
+        </div>
+        <div class="flex items-center gap-3 text-xs text-slate-500">
+          <span class="flex items-center gap-1"><span class="size-3 rounded-sm border border-dashed border-brand-500"></span>Free</span>
+          <span class="flex items-center gap-1"><span class="size-3 rounded-sm bg-brand-600"></span>Your choice</span>
+          <span class="flex items-center gap-1"><span class="size-3 rounded-sm bg-slate-100"></span>Taken</span>
+        </div>
+      </div>
+
+      @if (times().length === 0) {
+        <p class="mt-4 text-sm text-slate-500">{{ doctor() ? 'No times match the filters.' : 'Choose a doctor to see their times.' }}</p>
+      } @else {
+        <div class="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4" [class.opacity-50]="loading()">
+          @for (s of times(); track s.id) {
+            @switch (stateOf(s)) {
+              @case ('chosen') {
+                <button type="button" class="rounded-lg bg-brand-600 py-2.5 text-sm font-semibold text-white" aria-pressed="true" (click)="chooseSlot(s)">
+                  {{ shortTime(s.startTime) }}
+                </button>
+              }
+              @case ('free') {
+                <button type="button" class="rounded-lg border border-dashed border-brand-400 py-2.5 text-sm font-medium text-brand-700 hover:bg-brand-50" (click)="chooseSlot(s)">
+                  {{ shortTime(s.startTime) }}
+                </button>
+              }
+              @case ('blocked') {
+                <span class="truncate rounded-lg bg-red-50 px-1 py-2.5 text-center text-xs font-medium text-red-600" [attr.title]="s.description">
+                  {{ shortTime(s.startTime) }} · {{ s.description || 'Unavailable' }}
+                </span>
+              }
+              @default {
+                <span class="rounded-lg bg-slate-100 py-2.5 text-center text-sm text-slate-400" title="Taken">{{ shortTime(s.startTime) }}</span>
+              }
+            }
+          }
+        </div>
+      }
+    </div>
+
+    <div class="card p-5">
+      <h2 class="flex items-center gap-2.5 text-lg font-semibold text-slate-900">
+        <span class="flex size-6 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">3</span>
+        Confirm your booking
+      </h2>
+
+      @if (selected(); as s) {
+        <dl class="mt-4 space-y-3 rounded-xl bg-sidebar p-5 text-sm text-white">
+          <div class="flex justify-between gap-4"><dt class="text-white/60">Doctor</dt><dd class="text-right font-medium">{{ s.doctor.fullName }}</dd></div>
+          <div class="flex justify-between gap-4"><dt class="text-white/60">Room</dt><dd class="text-right font-medium">{{ s.room.roomNumber }}</dd></div>
+          <div class="flex justify-between gap-4">
+            <dt class="text-white/60">Date &amp; time</dt>
+            <dd class="text-right font-medium">{{ dayLabel(s.appointmentDate) }} · {{ clockTime(s.startTime) }} – {{ clockTime(s.endTime) }}</dd>
+          </div>
+        </dl>
+
+        @if (needsGuestDetails()) {
+          <p class="mt-4 text-xs font-semibold tracking-wider text-slate-500 uppercase">Your details</p>
+          <p class="mt-1 text-xs text-slate-400">No account needed — just tell us who's coming in.</p>
+          <div class="mt-2 grid gap-3 sm:grid-cols-2">
+            <div>
+              <label for="guestName" class="form-label">Full name</label>
+              <input
+                id="guestName"
+                type="text"
+                class="form-input"
+                placeholder="e.g. Sok Dara"
+                [value]="guestName()"
+                (input)="guestName.set($any($event.target).value)"
+              />
+            </div>
+            <div>
+              <label for="guestPhone" class="form-label">Phone number</label>
+              <input
+                id="guestPhone"
+                type="tel"
+                class="form-input"
+                placeholder="e.g. 012 345 678"
+                [value]="guestPhone()"
+                (input)="guestPhone.set($any($event.target).value)"
+              />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="guestEmail" class="form-label">Email <span class="font-normal text-slate-400">(optional)</span></label>
+              <input
+                id="guestEmail"
+                type="email"
+                class="form-input"
+                placeholder="e.g. dara@example.com"
+                [value]="guestEmail()"
+                (input)="guestEmail.set($any($event.target).value)"
+              />
+            </div>
+          </div>
+        }
+
+        <label for="notes" class="form-label mt-4 block">Reason for visit <span class="font-normal text-slate-400">(optional)</span></label>
+        <textarea
+          id="notes"
+          rows="2"
+          class="form-input"
+          placeholder="e.g. Fever and headache for 2 days"
+          [value]="notes()"
+          (input)="notes.set($any($event.target).value)"
+        ></textarea>
+
+        @if (bookError(); as message) {
+          <app-alert class="mt-3 block" [message]="message" />
+        }
+
+        <div class="mt-4 flex gap-3">
+          <button type="button" class="btn-primary flex-1 py-3" [disabled]="booking() || !canConfirm()" (click)="confirm()">
+            @if (booking()) {
+              <svg lucideLoaderCircle [size]="16" class="animate-spin"></svg> Booking…
+            } @else {
+              <svg lucideCircleCheck [size]="16"></svg> Confirm booking
+            }
+          </button>
+          <button type="button" class="btn-secondary" (click)="slotId.set(null)">Back</button>
+        </div>
+        <p class="mt-3 text-center text-xs text-slate-500">
+          You get a booking ID right away. You can cancel any time before check-in — the slot then goes back to other patients.
+        </p>
+      } @else {
+        <p class="mt-3 flex items-center gap-2 text-sm text-slate-500">
+          <svg lucideInfo [size]="16" class="shrink-0"></svg> Pick a free time above to review and confirm your booking.
+        </p>
+      }
+    </div>
+
+    <!-- Recent history -->
+    <div class="card p-5">
+      <div class="flex items-center justify-between">
+        <p class="text-xs font-semibold tracking-wider text-slate-500 uppercase">Your visit history</p>
+        <a routerLink="/portal/history" class="text-xs font-medium text-brand-600 hover:underline">See all</a>
+      </div>
+      <p class="mt-1 text-xs text-slate-400">Find any visit by its booking ID using the search box above.</p>
+      <ul class="mt-3 space-y-2">
+        @for (b of recent(); track b.id) {
+          <li class="flex items-center gap-3 rounded-lg border border-slate-100 px-3 py-2.5 text-sm">
+            <span class="font-semibold text-brand-600">#{{ b.id }}</span>
+            <span class="min-w-0 flex-1 truncate text-slate-700">
+              {{ dayLabel(b.slot.appointmentDate) }} · {{ clockTime(b.slot.startTime) }} · {{ b.slot.doctor.fullName }}
+            </span>
+            <app-booking-status-badge [status]="b.status" />
+          </li>
+        } @empty {
+          <li class="text-sm text-slate-500">No past visits yet.</li>
+        }
+      </ul>
+    </div>
+  </section>
+</div>
+
+@if (cancelling(); as v) {
+  <app-dialog label="Cancel booking" [width]="440" (close)="cancelling.set(null)">
+    <h2 dialogHeader class="text-lg font-semibold text-slate-900">Cancel booking #{{ v.id }}?</h2>
+    <p class="text-sm text-slate-600">
+      Your visit with {{ v.slot.doctor.fullName }} on {{ dayLabel(v.slot.appointmentDate) }} at {{ clockTime(v.slot.startTime) }} will be
+      cancelled and the time slot released to other patients.
+    </p>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="cancelling.set(null)">Keep booking</button>
+      <button type="button" class="btn-primary !bg-red-600 hover:!bg-red-700" (click)="cancel(v)">Cancel Booking</button>
+    </ng-container>
+  </app-dialog>
+}

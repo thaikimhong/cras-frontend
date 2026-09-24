@@ -14,18 +14,11 @@ import { CreateDoctorPayload, DoctorService, UpdateDoctorPayload } from '../doct
 
 const OPTIONAL = ['email', 'tel', 'gender', 'dateOfBirth', 'specialization', 'description'] as const;
 
-/** Password + confirmation must match (create only). */
 function passwordsMatch(group: AbstractControl): ValidationErrors | null {
   const password = group.get('password')?.value;
   const confirm = group.get('confirmPassword')?.value;
   return password && confirm && password !== confirm ? { mismatch: true } : null;
 }
-
-/**
- * Create (`/doctors/new`) and edit (`/doctors/:id/edit`). Mirrors
- * CreateDoctorDto / UpdateDoctorDto: username + password only on create;
- * branch and department are always required for a doctor.
- */
 @Component({
   selector: 'app-doctor-form',
   imports: [ReactiveFormsModule, RouterLink, Alert, PageHeader, LucideLoaderCircle, LucideStethoscope],
@@ -69,7 +62,6 @@ export class DoctorForm implements OnInit {
   ngOnInit(): void {
     const id = this.id();
     if (id !== undefined) {
-      // Username and password can't be changed through /doctors.
       for (const name of ['username', 'password', 'confirmPassword'] as const) this.form.controls[name].disable();
     }
 

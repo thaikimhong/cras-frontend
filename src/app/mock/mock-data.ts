@@ -1,12 +1,8 @@
-/**
- * Test fixtures: API-shaped records mirroring the backend's dev database
- * (cars_db seed rows). Used by unit tests to fake API responses — the app
- * itself reads everything from the API.
- */
 import {
   Booking,
   Branch,
   Department,
+  DepartmentReportRow,
   Doctor,
   DoctorReportRow,
   NoShowReport,
@@ -14,6 +10,7 @@ import {
   Payment,
   Role,
   Room,
+  StatusSummaryReport,
   TimeSlot,
   TrendPoint,
   User,
@@ -168,10 +165,26 @@ export const MOCK_TREND: TrendPoint[] = [{ period: '2026-09-05', appointments: 1
 export const MOCK_DOCTOR_REPORT: DoctorReportRow[] = [
   {
     doctor: { id: 3, fullName: 'Dr. Visal Sok' }, department: { id: 1, name: 'General Medicine' },
-    totalSlots: 2, bookedSlots: 1, completedAppointments: 0, cancelledAppointments: 0, noShows: 0, occupancyRate: 50,
+    totalSlots: 2, bookedSlots: 1, totalAppointments: 1, completedAppointments: 0, cancelledAppointments: 0, noShows: 0, occupancyRate: 50,
   },
   {
     doctor: { id: 4, fullName: 'Dr. Dara Meak' }, department: { id: 2, name: 'Dermatology' },
-    totalSlots: 1, bookedSlots: 0, completedAppointments: 0, cancelledAppointments: 0, noShows: 0, occupancyRate: 0,
+    totalSlots: 1, bookedSlots: 0, totalAppointments: 0, completedAppointments: 0, cancelledAppointments: 0, noShows: 0, occupancyRate: 0,
+  },
+];
+
+export const MOCK_STATUS_SUMMARY: StatusSummaryReport = {
+  totalAppointments: 1,
+  byStatus: { pending_payment: 0, confirmed: 1, arrived: 0, completed: 0, no_show: 0, cancelled: 0 },
+};
+
+export const MOCK_DEPARTMENT_REPORT: DepartmentReportRow[] = [
+  {
+    department: { id: 1, name: 'General Medicine' },
+    totalSlots: 2, bookedSlots: 1, totalAppointments: 1, completedAppointments: 0, cancelledAppointments: 0, noShows: 0, occupancyRate: 50,
+  },
+  {
+    department: { id: 2, name: 'Dermatology' },
+    totalSlots: 1, bookedSlots: 0, totalAppointments: 0, completedAppointments: 0, cancelledAppointments: 0, noShows: 0, occupancyRate: 0,
   },
 ];

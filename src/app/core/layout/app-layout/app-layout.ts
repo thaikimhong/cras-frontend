@@ -17,7 +17,6 @@ import { API_URL, unwrap } from '../../api/api';
 import { Avatar } from '../../../shared/ui/avatar';
 import { ROLE_TITLES, navFor } from '../nav';
 
-/** Signed-in shell: role-filtered sidebar + top header around every app page. */
 @Component({
   selector: 'app-app-layout',
   imports: [
@@ -42,7 +41,6 @@ export class AppLayout {
   protected readonly user = this.auth.user;
   protected readonly nav = computed(() => navFor(this.user()?.role.name ?? 'patient'));
   protected readonly roleTitle = computed(() => ROLE_TITLES[this.user()?.role.name ?? 'patient']);
-  /** GET /branches is admin-only, so other roles don't get the selector. */
   protected readonly branches = signal<Branch[]>([]);
 
   protected readonly sidebarOpen = signal(false);
@@ -56,7 +54,6 @@ export class AppLayout {
         .subscribe({ next: (branches) => this.branches.set(branches), error: () => this.branches.set([]) });
     }
 
-    // Close the mobile drawer and user menu after navigating.
     this.router.events
       .pipe(
         filter((e) => e instanceof NavigationEnd),

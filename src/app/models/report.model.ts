@@ -7,7 +7,6 @@ export interface ReportFilters {
   toDate?: string;
 }
 
-/** Rates are percentages rounded to 2 decimals (e.g. 50 means 50%). */
 export interface OccupancyReport {
   totalSlots: number;
   occupiedSlots: number;
@@ -33,6 +32,29 @@ export interface DoctorReportRow {
   department: NamedRef | null;
   totalSlots: number;
   bookedSlots: number;
+  totalAppointments: number;
+  completedAppointments: number;
+  cancelledAppointments: number;
+  noShows: number;
+  occupancyRate: number;
+}
+
+export type BookingStatusCount = Record<
+  'pending_payment' | 'confirmed' | 'arrived' | 'completed' | 'no_show' | 'cancelled',
+  number
+>;
+
+export interface StatusSummaryReport {
+  totalAppointments: number;
+  byStatus: BookingStatusCount;
+}
+
+/** GET /reports/departments ignores `doctorId`; only `departmentId`/`fromDate`/`toDate` apply. */
+export interface DepartmentReportRow {
+  department: NamedRef;
+  totalSlots: number;
+  bookedSlots: number;
+  totalAppointments: number;
   completedAppointments: number;
   cancelledAppointments: number;
   noShows: number;

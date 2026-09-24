@@ -1,7 +1,5 @@
 import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-
-/** Doctors | Departments switcher shared by both list pages under "Doctors & Depts". */
 @Component({
   selector: 'app-doctor-tabs',
   imports: [RouterLink, RouterLinkActive],

@@ -3,8 +3,6 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL, unwrap } from '../../core/api/api';
 import { ApiResponse, Branch, Doctor, Room } from '../../models';
-
-/** Body accepted by POST/PUT /branches — the API rejects any other field. */
 export interface BranchPayload {
   name?: string;
   logo?: string | null;
@@ -12,8 +10,6 @@ export interface BranchPayload {
   address?: string | null;
   description?: string | null;
 }
-
-/** /branches endpoints (admin only). */
 @Injectable({ providedIn: 'root' })
 export class BranchService {
   private readonly http = inject(HttpClient);
@@ -35,7 +31,6 @@ export class BranchService {
     return this.http.put<ApiResponse<Branch>>(`${this.url}/${id}`, body).pipe(unwrap());
   }
 
-  /** GET /rooms and GET /doctors — used for per-branch counts. */
   rooms(): Observable<Room[]> {
     return this.http.get<ApiResponse<Room[]>>(`${API_URL}/rooms`).pipe(unwrap());
   }
@@ -45,7 +40,6 @@ export class BranchService {
   }
 }
 
-/** Display code derived from the id, e.g. 1 → `BR-001` (the API has no branch code field). */
 export function branchCode(id: number): string {
   return `BR-${String(id).padStart(3, '0')}`;
 }

@@ -13,6 +13,7 @@ import {
   LucideUser,
 } from '@lucide/angular';
 import { apiErrorMessage } from '../../../core/api/api';
+import { homeFor } from '../../../core/auth/auth.guards';
 import { AuthService } from '../../../core/auth/auth.service';
 
 @Component({
@@ -61,7 +62,7 @@ export class Login {
     this.errorMessage.set(null);
 
     this.auth.login(username, password, remember).subscribe({
-      next: () => this.router.navigateByUrl('/dashboard'),
+      next: (result) => this.router.navigateByUrl(homeFor(result.user.role.name)),
       error: (err: unknown) => {
         this.errorMessage.set(apiErrorMessage(err));
         this.submitting.set(false);

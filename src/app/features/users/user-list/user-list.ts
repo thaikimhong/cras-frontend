@@ -20,8 +20,6 @@ const ROLE_BADGE: Record<RoleName, string> = {
   doctor: 'bg-sky-50 text-sky-700',
   patient: 'bg-slate-100 text-slate-700',
 };
-
-/** GET /users is paginated server-side; role and status filters are API query params. */
 @Component({
   selector: 'app-user-list',
   imports: [
@@ -54,7 +52,6 @@ export class UserList {
   protected readonly pageSize = signal(10);
   protected readonly roleFilter = signal<number | null>(null);
   protected readonly statusFilter = signal<'all' | 'active' | 'inactive'>('all');
-  /** Filters the loaded page only — the API has no search parameter. */
   protected readonly search = signal('');
 
   protected readonly loading = signal(true);
@@ -93,7 +90,6 @@ export class UserList {
           this.users.set(result.data);
           this.total.set(result.total);
           this.loading.set(false);
-          // A shrinking result (e.g. after a status change under a filter) can leave us past the last page.
           if (result.data.length === 0 && result.total > 0 && this.page() > 1) this.goTo(Math.ceil(result.total / this.pageSize()));
         },
         error: (err: unknown) => {

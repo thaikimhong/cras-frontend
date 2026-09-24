@@ -10,7 +10,6 @@ export type BookingStatus =
   | 'no_show'
   | 'cancelled';
 
-/** `SafeBooking` from the API. Booking ids are strings like `BK-000001`. */
 export interface Booking {
   id: string;
   patient: UserRef;

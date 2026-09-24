@@ -64,11 +64,9 @@ export class DoctorList {
   protected readonly statusFilter = signal<StatusFilter>('all');
 
   protected readonly viewing = signal<Doctor | null>(null);
-  /** Doctor awaiting activate/deactivate confirmation. */
   protected readonly confirming = signal<Doctor | null>(null);
   protected readonly togglingId = signal<number | null>(null);
 
-  /** Branch options come from the doctors themselves (GET /doctors embeds them). */
   protected readonly branches = computed(() => {
     const map = new Map(this.doctors().map((d) => [d.branch.id, d.branch]));
     return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -131,7 +129,6 @@ export class DoctorList {
     return value === '' ? null : Number(value);
   }
 
-  /** PUT /doctors/:id/status — confirmed first, then the row is replaced with the response. */
   protected toggleStatus(doctor: Doctor): void {
     this.confirming.set(null);
     this.togglingId.set(doctor.id);

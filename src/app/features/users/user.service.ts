@@ -4,10 +4,6 @@ import { Observable } from 'rxjs';
 import { API_URL, unwrap } from '../../core/api/api';
 import { ApiResponse, Paginated, Role, RoleName, User } from '../../models';
 
-/**
- * The 4 fixed roles (seeded `roles` table). There is no /roles endpoint, so
- * the ids are mirrored here; they match GET /users responses.
- */
 export const ROLES: Role[] = [
   { id: 1, name: 'admin' },
   { id: 2, name: 'receptionist' },
@@ -22,10 +18,6 @@ export const ROLE_LABELS: Record<RoleName, string> = {
   patient: 'Patient',
 };
 
-/**
- * Branch/department rules enforced by the API (assertRoleAssignment in
- * user.service.ts): which fields a role must / must not have.
- */
 export const ROLE_ASSIGNMENT: Record<RoleName, { branch: 'required' | 'forbidden'; department: 'required' | 'forbidden' }> = {
   admin: { branch: 'forbidden', department: 'forbidden' },
   receptionist: { branch: 'required', department: 'forbidden' },
@@ -39,8 +31,6 @@ export interface UserListQuery {
   roleId?: number;
   isActive?: boolean;
 }
-
-/** POST /users body (CreateUserDto). */
 export interface CreateUserPayload {
   username: string;
   password: string;
@@ -55,8 +45,6 @@ export interface CreateUserPayload {
   departmentId?: number | null;
   description?: string;
 }
-
-/** PUT /users/:id body (UpdateUserDto) — username can't be changed; password is optional (reset). */
 export interface UpdateUserPayload {
   password?: string;
   fullName?: string;
@@ -71,7 +59,6 @@ export interface UpdateUserPayload {
   description?: string | null;
 }
 
-/** /users endpoints (admin only). The list is paginated server-side. */
 @Injectable({ providedIn: 'root' })
 export class UserService {
   private readonly http = inject(HttpClient);

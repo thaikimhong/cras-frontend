@@ -10,8 +10,6 @@ import { PageHeader } from '../../../shared/ui/page-header';
 import { DepartmentService, departmentCode } from '../department.service';
 
 const LIST_URL = '/doctors/departments';
-
-/** Create (`/doctors/departments/new`) and edit (`/doctors/departments/:id/edit`). Mirrors Create/UpdateDepartmentDto. */
 @Component({
   selector: 'app-department-form',
   imports: [ReactiveFormsModule, RouterLink, Alert, PageHeader, LucideInfo, LucideLayers, LucideLoaderCircle],

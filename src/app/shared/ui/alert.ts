@@ -1,7 +1,6 @@
 import { Component, booleanAttribute, input, output } from '@angular/core';
 import { LucideCircleAlert, LucideCircleCheck, LucideX } from '@lucide/angular';
 
-/** Inline success/error banner. Projected content renders after the message (e.g. a Retry button). */
 @Component({
   selector: 'app-alert',
   imports: [LucideCircleAlert, LucideCircleCheck, LucideX],

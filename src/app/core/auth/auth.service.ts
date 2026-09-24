@@ -1,17 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
-import { ApiResponse, AuthUser, LoginResult } from '../../models';
+import { ApiResponse, AuthUser, LoginResult, User } from '../../models';
 import { API_URL, unwrap } from '../api/api';
 
 const TOKEN_KEY = 'cras.accessToken';
 const USER_KEY = 'cras.user';
 
-/**
- * Holds the signed-in session. "Remember this workstation" keeps it in
- * localStorage (survives browser restarts); otherwise sessionStorage (cleared
- * when the browser closes).
- */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -21,7 +16,6 @@ export class AuthService {
   readonly token = computed(() => this.session()?.token ?? null);
   readonly isAuthenticated = computed(() => this.session() !== null);
 
-  /** POST /auth/login */
   login(username: string, password: string, remember: boolean): Observable<LoginResult> {
     return this.http
       .post<ApiResponse<LoginResult>>(`${API_URL}/auth/login`, { username: username.trim(), password })
@@ -34,6 +28,10 @@ export class AuthService {
           this.session.set({ token: result.accessToken, user: result.user });
         }),
       );
+  }
+
+  me(): Observable<User> {
+    return this.http.get<ApiResponse<User>>(`${API_URL}/auth/me`).pipe(unwrap());
   }
 
   logout(): void {

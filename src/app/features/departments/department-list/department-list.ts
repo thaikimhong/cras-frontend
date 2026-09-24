@@ -39,7 +39,6 @@ export class DepartmentList {
   protected readonly code = departmentCode;
 
   protected readonly departments = signal<Department[]>([]);
-  /** Only feeds the physician counts; the list still shows if it fails. */
   private readonly doctors = signal<Doctor[] | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);

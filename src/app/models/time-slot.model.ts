@@ -5,8 +5,6 @@ export interface UserRef {
   username: string;
   fullName: string;
 }
-
-/** `SafeTimeSlot` from the API. Dates are `YYYY-MM-DD`, times `HH:mm:ss`. */
 export interface TimeSlot {
   id: number;
   doctor: UserRef;

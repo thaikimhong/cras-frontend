@@ -1,6 +1,5 @@
 import { NamedRef } from './api.model';
 
-/** `SafeDoctor` from the API — a user with role=doctor; branch and department are always set. */
 export interface Doctor {
   id: number;
   username: string;
