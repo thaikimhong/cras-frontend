@@ -1,0 +1,130 @@
+<app-page-header
+  title="Patient History"
+  subtitle="Look up a patient's full visit history across every appointment."
+  [crumbs]="[{ label: 'Admin' }, { label: 'Operations' }, { label: 'Patient History' }]"
+/>
+
+@if (error(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <button type="button" class="font-medium underline" (click)="load()">Retry</button>
+  </app-alert>
+}
+
+@if (!selectedId()) {
+  <div class="card mt-5 p-3">
+    <div class="relative">
+      <svg lucideSearch [size]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"></svg>
+      <input
+        type="search"
+        placeholder="Search by patient name, username, or phone..."
+        class="form-input !mt-0 pl-9"
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </div>
+  </div>
+
+  <div class="card mt-4 overflow-hidden">
+    <div class="divide-y divide-slate-100">
+      @if (loading()) {
+        <p class="p-8 text-center text-sm text-slate-500">Loading patients…</p>
+      } @else {
+        @for (p of filteredPatients(); track p.id) {
+          <button type="button" class="flex w-full items-center gap-3 p-4 text-left hover:bg-slate-50/70" (click)="select(p.id)">
+            <app-avatar [name]="p.fullName" [size]="36" />
+            <div class="min-w-0 flex-1">
+              <p class="font-medium text-slate-900">{{ p.fullName }}</p>
+              <p class="flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
+                <span>&#64;{{ p.username }}</span>
+                @if (p.tel) {
+                  <span class="flex items-center gap-1"><svg lucidePhone [size]="12"></svg>{{ p.tel }}</span>
+                }
+              </p>
+            </div>
+            <div class="text-right text-sm text-slate-500">
+              <p class="font-semibold text-slate-800">{{ p.visitCount }} visit{{ p.visitCount === 1 ? '' : 's' }}</p>
+              <p class="text-xs">Last: {{ dayLabel(p.lastVisit) }}</p>
+            </div>
+          </button>
+        } @empty {
+          <p class="p-8 text-center text-sm text-slate-500">
+            {{ search() ? 'No patients match "' + search() + '".' : 'No patients with bookings yet.' }}
+          </p>
+        }
+      }
+    </div>
+  </div>
+} @else {
+  <button type="button" class="mt-5 flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-brand-600" (click)="backToSearch()">
+    <svg lucideArrowLeft [size]="16"></svg> Back to search
+  </button>
+
+  @if (loading()) {
+    <p class="mt-6 text-center text-sm text-slate-500">Loading history…</p>
+  } @else if (selectedPatient(); as p) {
+    <div class="card mt-4 flex flex-wrap items-center gap-4 p-5">
+      <app-avatar [name]="p.fullName" [size]="52" />
+      <div class="min-w-0 flex-1">
+        <h2 class="text-lg font-semibold text-slate-900">{{ p.fullName }}</h2>
+        <p class="flex flex-wrap items-center gap-x-3 text-sm text-slate-500">
+          <span>&#64;{{ p.username }}</span>
+          @if (p.tel) {
+            <span class="flex items-center gap-1"><svg lucidePhone [size]="13"></svg>{{ p.tel }}</span>
+          }
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2 text-sm">
+        <span class="rounded-lg bg-slate-100 px-3 py-2 text-slate-700">Visits <strong>{{ stats().total }}</strong></span>
+        <span class="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">Completed <strong>{{ stats().completed }}</strong></span>
+        <span class="rounded-lg bg-red-50 px-3 py-2 text-red-700">No-Show <strong>{{ stats().noShow }}</strong></span>
+        <span class="rounded-lg bg-slate-100 px-3 py-2 text-slate-600">Cancelled <strong>{{ stats().cancelled }}</strong></span>
+      </div>
+    </div>
+
+    <div class="card mt-4 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[860px] text-sm">
+          <thead class="border-b border-slate-100 bg-slate-50/60">
+            <tr>
+              <th class="th pl-5">Booking ID</th>
+              <th class="th">Doctor &amp; Department</th>
+              <th class="th">Date &amp; Time</th>
+              <th class="th">Status</th>
+              <th class="th">Reason for visit</th>
+              <th class="th pr-5">Payment</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (b of visits(); track b.id) {
+              <tr class="hover:bg-slate-50/50">
+                <td class="td pl-5 font-semibold whitespace-nowrap text-brand-600">#{{ b.id }}</td>
+                <td class="td">
+                  <p class="font-medium text-slate-800">{{ b.slot.doctor.fullName }}</p>
+                  <p class="text-xs text-slate-400">{{ b.slot.department?.name ?? '—' }}</p>
+                </td>
+                <td class="td whitespace-nowrap">
+                  <p class="text-slate-800">{{ dayLabel(b.slot.appointmentDate) }} · {{ clockTime(b.slot.startTime) }}</p>
+                  <p class="text-xs text-slate-500">{{ b.slot.room.roomNumber }}</p>
+                </td>
+                <td class="td"><app-booking-status-badge [status]="b.status" /></td>
+                <td class="td max-w-[240px] truncate text-slate-600" [attr.title]="b.complaintNotes">{{ b.complaintNotes || '—' }}</td>
+                <td class="td pr-5">
+                  <app-payment-status-badge [status]="b.payment?.paymentStatus ?? null" />
+                  @if (b.payment) {
+                    <p class="mt-0.5 text-xs text-slate-500">$ {{ b.payment.amount }}</p>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="td py-12 text-center text-slate-500">No visits on record for this patient.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  } @else {
+    <p class="mt-6 text-center text-sm text-slate-500">This patient has no visit history on record.</p>
+  }
+}

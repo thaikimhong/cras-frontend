@@ -1,6 +1,5 @@
 import { NamedRef } from './api.model';
 import { PaymentStatus } from './payment.model';
-import { UserRef } from './time-slot.model';
 
 export type BookingStatus =
   | 'pending_payment'
@@ -12,7 +11,7 @@ export type BookingStatus =
 
 export interface Booking {
   id: string;
-  patient: UserRef;
+  patient: { id: number; username: string; fullName: string; tel: string | null };
   slot: {
     id: number;
     doctor: { id: number; fullName: string };

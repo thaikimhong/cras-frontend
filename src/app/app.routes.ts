@@ -17,7 +17,7 @@ const myVisits = () => import('./features/portal/my-visits/my-visits').then((m) 
 const paymentForm = () => import('./features/payments/payment-form/payment-form').then((m) => m.PaymentForm);
 
 /** Sidebar paths that already have a real page. */
-const BUILT = new Set(['/dashboard', '/branches', '/doctors', '/users', '/rooms', '/schedules', '/bookings', '/payments', '/reports']);
+const BUILT = new Set(['/dashboard', '/branches', '/doctors', '/users', '/rooms', '/schedules', '/bookings', '/payments', '/reports', '/patient-history']);
 
 /** Sidebar pages that don't have a design yet. */
 const pendingPages: Routes = NAV_GROUPS.flatMap((g) => g.items)
@@ -195,6 +195,12 @@ export const routes: Routes = [
         title: 'Reports · CRAS',
         canActivate: [roleGuard(['admin'])],
         loadComponent: () => import('./features/reports/reports').then((m) => m.Reports),
+      },
+      {
+        path: 'patient-history',
+        title: 'Patient History · CRAS',
+        canActivate: [roleGuard(['admin', 'receptionist'])],
+        loadComponent: () => import('./features/patient-history/patient-history').then((m) => m.PatientHistory),
       },
       ...pendingPages,
     ],

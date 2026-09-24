@@ -3,9 +3,9 @@ import {
   type LucideIcon,
   LucideChartColumn,
   LucideChartNoAxesColumn,
-  LucideClipboardCheck,
   LucideCreditCard,
   LucideDoorClosed,
+  LucideHistory,
   LucideHospital,
   LucideLayoutDashboard,
   LucideStethoscope,
@@ -39,7 +39,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Schedules & Slots', path: '/schedules', icon: LucideCalendarDays, roles: [...STAFF, 'doctor'] },
       { label: 'Booking Tracking', path: '/bookings', icon: LucideChartColumn, roles: STAFF },
-      { label: 'Patient Check-In', path: '/check-in', icon: LucideClipboardCheck, roles: STAFF },
+      { label: 'Patient History', path: '/patient-history', icon: LucideHistory, roles: STAFF },
     ],
   },
   {
