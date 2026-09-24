@@ -45,6 +45,11 @@ export const routes: Routes = [
         title: 'Login · CRAS',
         loadComponent: () => import('./features/auth/login/login').then((m) => m.Login),
       },
+      {
+        path: 'register',
+        title: 'Create Account · CRAS',
+        loadComponent: () => import('./features/auth/register/register').then((m) => m.Register),
+      },
     ],
   },
   {

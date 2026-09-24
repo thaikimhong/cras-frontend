@@ -21,13 +21,15 @@ export class AuthService {
       .post<ApiResponse<LoginResult>>(`${API_URL}/auth/login`, { username: username.trim(), password })
       .pipe(
         unwrap(),
-        tap((result) => {
-          const store = remember ? localStorage : sessionStorage;
-          store.setItem(TOKEN_KEY, result.accessToken);
-          store.setItem(USER_KEY, JSON.stringify(result.user));
-          this.session.set({ token: result.accessToken, user: result.user });
-        }),
+        tap((result) => this.persist(result, remember)),
       );
+  }
+
+  register(details: { username: string; password: string; fullName: string; tel: string; email?: string }): Observable<LoginResult> {
+    return this.http.post<ApiResponse<LoginResult>>(`${API_URL}/auth/register`, details).pipe(
+      unwrap(),
+      tap((result) => this.persist(result, true)),
+    );
   }
 
   me(): Observable<User> {
@@ -40,6 +42,13 @@ export class AuthService {
       store.removeItem(USER_KEY);
     }
     this.session.set(null);
+  }
+
+  private persist(result: LoginResult, remember: boolean): void {
+    const store = remember ? localStorage : sessionStorage;
+    store.setItem(TOKEN_KEY, result.accessToken);
+    store.setItem(USER_KEY, JSON.stringify(result.user));
+    this.session.set({ token: result.accessToken, user: result.user });
   }
 
   private restore(): { token: string; user: AuthUser } | null {
