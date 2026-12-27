@@ -1,0 +1,132 @@
+<app-page-header
+  [title]="isEdit() ? 'Edit Time Slot' : 'Create Time Slot'"
+  subtitle="Configure an appointment slot for a specific doctor, date, time and room."
+  [back]="{ label: 'Back to Schedules & Slots', link: '/schedules' }"
+  [crumbs]="[{ label: 'Admin' }, { label: 'Schedules & Slots', link: '/schedules' }, { label: isEdit() ? 'Edit Time Slot' : 'Create Time Slot' }]"
+/>
+
+@if (loadError(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <a routerLink="/schedules" class="font-medium underline">Back to list</a>
+  </app-alert>
+} @else {
+  <form class="card mt-5" [class.opacity-60]="loading()" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="flex flex-wrap items-start justify-between gap-3 rounded-t-2xl border-b border-slate-100 bg-slate-50/60 px-6 py-4">
+      <div class="flex items-start gap-3">
+        <span class="rounded-lg bg-brand-50 p-2 text-brand-600"><svg lucideCalendarClock [size]="20"></svg></span>
+        <div>
+          <h2 class="font-semibold text-slate-900">Slot Details</h2>
+          <p class="text-sm text-slate-500">New slots start as <strong>Available</strong>; bookings change their status.</p>
+        </div>
+      </div>
+      <span class="flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+        <span class="size-1.5 rounded-full bg-emerald-500"></span> Real-time conflict checking
+      </span>
+    </div>
+
+    <div class="space-y-5 p-6">
+      @if (saveError(); as message) {
+        <app-alert [message]="message" />
+      }
+      @if (locked()) {
+        <div class="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <svg lucideLock [size]="18" class="mt-0.5 shrink-0"></svg>
+          This slot has a booking, so its doctor, room, date and time can't be changed. Only the description can be edited.
+        </div>
+      }
+
+      <div>
+        <label for="doctorId" class="form-label">Doctor <span class="text-red-500">*</span></label>
+        <select id="doctorId" formControlName="doctorId" class="form-input" [class.is-invalid]="invalid('doctorId')">
+          <option value="">Select doctor</option>
+          @for (d of doctors(); track d.id) {
+            <option [value]="d.id">{{ d.label }}</option>
+          }
+        </select>
+        @if (invalid('doctorId')) { <p class="form-error">Choose a doctor.</p> }
+        @else { <p class="form-hint">Only active doctors can receive new slots.</p> }
+      </div>
+
+      <div>
+        <label for="roomId" class="form-label">Room <span class="text-red-500">*</span></label>
+        <select id="roomId" formControlName="roomId" class="form-input" [class.is-invalid]="invalid('roomId')">
+          <option value="">Select room</option>
+          @for (r of roomOptions(); track r.id) {
+            <option [value]="r.id">{{ r.label }}</option>
+          }
+        </select>
+        @if (invalid('roomId')) { <p class="form-error">Choose a room.</p> }
+        @else if (selectedDoctor()?.branchId) { <p class="form-hint">Showing rooms in the doctor's branch.</p> }
+      </div>
+
+      <div class="grid gap-5 sm:grid-cols-3">
+        <div>
+          <label for="appointmentDate" class="form-label">Date <span class="text-red-500">*</span></label>
+          <input id="appointmentDate" type="date" formControlName="appointmentDate" class="form-input" [class.is-invalid]="invalid('appointmentDate')" />
+        </div>
+        <div>
+          <label for="startTime" class="form-label">Start Time <span class="text-red-500">*</span></label>
+          <input id="startTime" type="time" formControlName="startTime" class="form-input" [class.is-invalid]="invalid('startTime')" />
+        </div>
+        <div>
+          <label for="endTime" class="form-label">End Time <span class="text-red-500">*</span></label>
+          <input id="endTime" type="time" formControlName="endTime" class="form-input" [class.is-invalid]="invalid('endTime')" />
+          @if (duration(); as minutes) {
+            @if (minutes > 0) {
+              <p class="mt-1 inline-block rounded-full border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700">{{ minutes }}m duration</p>
+            }
+          }
+        </div>
+      </div>
+
+      <div>
+        <label for="description" class="form-label">Description</label>
+        <input id="description" formControlName="description" placeholder="e.g. Morning consultation slot" class="form-input" />
+      </div>
+
+      @switch (check().state) {
+        @case ('checking') {
+          <div class="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+            <svg lucideLoaderCircle [size]="18" class="animate-spin"></svg> Checking the doctor's and room's schedule…
+          </div>
+        }
+        @case ('ok') {
+          <div class="flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
+            <svg lucideCircleCheck [size]="18" class="mt-0.5 shrink-0 text-emerald-600"></svg>
+            <div>
+              <p class="font-semibold text-emerald-800">Conflict status: ready to allocate</p>
+              <p class="text-emerald-700">The doctor and room are both free for this time window.</p>
+            </div>
+          </div>
+        }
+        @case ('conflict') {
+          <div class="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
+            <svg lucideTriangleAlert [size]="18" class="mt-0.5 shrink-0 text-amber-600"></svg>
+            <div>
+              <p class="font-semibold text-amber-800">Scheduling conflict — the API will reject this slot</p>
+              <ul class="mt-1 list-disc pl-4 text-amber-800">
+                @for (m of $any(check()).messages; track m) {
+                  <li>{{ m }}</li>
+                }
+              </ul>
+            </div>
+          </div>
+        }
+        @case ('error') {
+          <app-alert [message]="'Could not check conflicts: ' + $any(check()).message" />
+        }
+      }
+    </div>
+
+    <div class="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
+      <a routerLink="/schedules" class="btn-secondary">Cancel</a>
+      <button type="submit" class="btn-primary px-6" [disabled]="saving() || loading()">
+        @if (saving()) {
+          <svg lucideLoaderCircle [size]="16" class="animate-spin"></svg> Saving…
+        } @else {
+          {{ isEdit() ? 'Save Changes' : 'Save' }}
+        }
+      </button>
+    </div>
+  </form>
+}

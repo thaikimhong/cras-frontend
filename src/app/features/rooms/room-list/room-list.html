@@ -1,0 +1,130 @@
+<app-page-header
+  title="Rooms & Consultation Bays"
+  subtitle="Manage clinic consultation rooms and their branch locations."
+  [crumbs]="[{ label: 'Admin' }, { label: 'Clinic Management' }, { label: 'Rooms' }]"
+>
+  <a routerLink="/rooms/new" class="btn-primary"><svg lucidePlus [size]="18"></svg> Add Room</a>
+</app-page-header>
+
+@if (flash(); as message) {
+  <app-alert class="mt-5 block" type="success" [message]="message" dismissible (dismiss)="flash.set(null)" />
+}
+@if (error(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <button type="button" class="font-medium underline" (click)="load()">Retry</button>
+  </app-alert>
+}
+
+<div class="card mt-5 flex flex-wrap gap-3 p-3">
+  <span class="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">
+    <svg lucideDoorClosed [size]="16" class="text-slate-500"></svg>
+    Total Rooms <strong class="text-base text-slate-900">{{ rooms().length }}</strong>
+  </span>
+  <span class="flex items-center gap-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">
+    <svg lucideBuilding [size]="16"></svg> Branches <strong>{{ branches().length }}</strong>
+  </span>
+</div>
+
+<div class="card mt-4 grid gap-3 p-3 sm:grid-cols-[2fr_1fr_auto]">
+  <div class="relative">
+    <svg lucideSearch [size]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"></svg>
+    <input
+      type="search"
+      placeholder="Search room number, floor, description..."
+      class="form-input !mt-0 pl-9"
+      [value]="search()"
+      (input)="setSearch($any($event.target).value)"
+    />
+  </div>
+  <select class="form-input !mt-0" aria-label="Filter by branch" [value]="branchFilter() ?? ''" (change)="setBranch($any($event.target).value)">
+    <option value="">All Branches</option>
+    @for (b of branches(); track b.id) {
+      <option [value]="b.id">{{ b.name }}</option>
+    }
+  </select>
+  <button type="button" class="btn-secondary" [disabled]="loading()" (click)="load()">
+    <svg lucideRefreshCw [size]="16" [class.animate-spin]="loading()"></svg> Refresh
+  </button>
+</div>
+
+<div class="card mt-4 overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[760px] text-sm">
+      <thead class="border-b border-slate-100 bg-slate-50/60">
+        <tr>
+          <th class="th pl-5">No.</th>
+          <th class="th">Room</th>
+          <th class="th">Floor</th>
+          <th class="th">Branch</th>
+          <th class="th">Description</th>
+          <th class="th pr-5 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        @if (loading() && rooms().length === 0) {
+          <tr><td colspan="6" class="td py-12 text-center text-slate-500">Loading rooms…</td></tr>
+        } @else {
+          @for (room of paging.rows(); track room.id; let i = $index) {
+            <tr class="hover:bg-slate-50/50">
+              <td class="td pl-5 text-slate-500">{{ paging.offset() + i + 1 }}</td>
+              <td class="td">
+                <div class="flex items-center gap-3">
+                  <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">
+                    {{ badge(room) }}
+                  </span>
+                  <div>
+                    <p class="font-semibold text-slate-900">{{ room.roomNumber }}</p>
+                    <p class="text-xs text-slate-400">#RM-{{ room.id }}</p>
+                  </div>
+                </div>
+              </td>
+              <td class="td text-slate-700">{{ room.floor || '—' }}</td>
+              <td class="td text-brand-700">{{ room.branch.name }}</td>
+              <td class="td max-w-[280px] truncate text-slate-500" [attr.title]="room.description">{{ room.description || '—' }}</td>
+              <td class="td pr-5 text-right whitespace-nowrap">
+                <button type="button" class="px-1.5 font-medium text-brand-600 hover:underline" (click)="viewing.set(room)">View</button>
+                <a [routerLink]="['/rooms', room.id, 'edit']" class="px-1.5 font-medium text-slate-600 hover:underline">Edit</a>
+                <a routerLink="/schedules" [queryParams]="{ roomId: room.id }" class="px-1.5 font-medium text-slate-600 hover:underline">Slots</a>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="td py-12 text-center text-slate-500">
+                {{ search() || branchFilter() !== null ? 'No rooms match these filters.' : 'No rooms yet.' }}
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination
+    noun="rooms"
+    [page]="paging.page()"
+    [pageSize]="paging.pageSize()"
+    [total]="paging.total()"
+    (pageChange)="paging.setPage($event)"
+    (pageSizeChange)="paging.setPageSize($event)"
+  />
+</div>
+
+@if (viewing(); as room) {
+  <app-dialog [label]="room.roomNumber" (close)="viewing.set(null)">
+    <div dialogHeader class="flex items-center gap-3">
+      <span class="flex size-11 items-center justify-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">{{ badge(room) }}</span>
+      <div>
+        <h2 class="text-lg font-semibold text-slate-900">{{ room.roomNumber }}</h2>
+        <p class="text-xs text-slate-400">#RM-{{ room.id }}</p>
+      </div>
+    </div>
+    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+      <div><dt class="text-xs text-slate-500">Branch</dt><dd>{{ room.branch.name }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Floor</dt><dd>{{ room.floor || '—' }}</dd></div>
+      <div class="col-span-2"><dt class="text-xs text-slate-500">Description</dt><dd class="whitespace-pre-line">{{ room.description || '—' }}</dd></div>
+    </dl>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="viewing.set(null)">Close</button>
+      <a [routerLink]="['/rooms', room.id, 'edit']" class="btn-primary">Edit Room</a>
+    </ng-container>
+  </app-dialog>
+}

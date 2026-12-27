@@ -1,0 +1,192 @@
+<app-page-header
+  [title]="isEdit() ? 'Edit User' : 'Create User'"
+  [subtitle]="original() ? 'Update ' + original()!.fullName + '’s account, role and assignments.' : 'Create a clinic user account and assign its role and branch.'"
+  [back]="{ label: 'Back to Users & Staff', link: '/users' }"
+  [crumbs]="[
+    { label: 'Admin' },
+    { label: 'Clinic Management' },
+    { label: 'Users', link: '/users' },
+    { label: isEdit() ? 'Edit User' : 'Create User' },
+  ]"
+/>
+
+@if (loadError(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <a routerLink="/users" class="font-medium underline">Back to list</a>
+  </app-alert>
+} @else {
+  <form class="card mt-5" [class.opacity-60]="loading()" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="flex flex-wrap items-start justify-between gap-3 rounded-t-2xl border-b border-slate-100 bg-slate-50/60 px-6 py-4">
+      <div class="flex items-start gap-3">
+        <span class="rounded-lg bg-brand-50 p-2 text-brand-600"><svg lucideUserRound [size]="20"></svg></span>
+        <div>
+          <h2 class="font-semibold text-slate-900">User Information &amp; Credentials</h2>
+          <p class="text-sm text-slate-500">Personal details, sign-in credentials and role assignment.</p>
+        </div>
+      </div>
+      <p class="text-xs text-slate-500">Fields marked with <span class="text-red-500">*</span> are mandatory</p>
+    </div>
+
+    <div class="space-y-5 p-6">
+      @if (saveError(); as message) {
+        <app-alert [message]="message" />
+      }
+
+      <div class="grid gap-5 md:grid-cols-2">
+        <div>
+          <label for="fullName" class="form-label">Full Name <span class="text-red-500">*</span></label>
+          <input id="fullName" formControlName="fullName" maxlength="100" placeholder="e.g. Bopha Keo" class="form-input" [class.is-invalid]="invalid('fullName')" />
+          @if (invalid('fullName')) { <p class="form-error">Full name is required.</p> }
+        </div>
+
+        <div>
+          <label for="username" class="form-label">Username / Login ID <span class="text-red-500">*</span></label>
+          <input id="username" formControlName="username" maxlength="50" autocomplete="off" placeholder="e.g. bopha" class="form-input" [class.is-invalid]="invalid('username')" />
+          @if (isEdit()) {
+            <p class="form-hint">Usernames can't be changed.</p>
+          } @else if (invalid('username')) {
+            <p class="form-error">Username must be 3–50 characters.</p>
+          } @else {
+            <p class="form-hint">Unique username used to sign in to CRAS.</p>
+          }
+        </div>
+
+        <div>
+          <label for="email" class="form-label">Email Address</label>
+          <input id="email" type="email" formControlName="email" maxlength="100" placeholder="e.g. bopha@clinic.com" class="form-input" [class.is-invalid]="invalid('email')" />
+          @if (invalid('email')) { <p class="form-error">Enter a valid email address.</p> }
+        </div>
+
+        <div>
+          <label for="tel" class="form-label">Phone Number</label>
+          <input id="tel" type="tel" formControlName="tel" maxlength="20" placeholder="e.g. 012 333 444" class="form-input" />
+        </div>
+
+        <div>
+          <label for="roleId" class="form-label">Assigned Role <span class="text-red-500">*</span></label>
+          <select id="roleId" formControlName="roleId" class="form-input" [class.is-invalid]="invalid('roleId')">
+            <option value="">Select user role</option>
+            @for (role of roles; track role.id) {
+              <option [value]="role.id">{{ roleLabels[role.name] }}</option>
+            }
+          </select>
+          @if (invalid('roleId')) { <p class="form-error">Choose a role.</p> }
+          @else { <p class="form-hint">Determines what this user can access.</p> }
+        </div>
+
+        <div>
+          <label for="branchId" class="form-label">
+            Branch @if (rules()?.branch === 'required') { <span class="text-red-500">*</span> }
+          </label>
+          <select id="branchId" formControlName="branchId" class="form-input" [class.is-invalid]="invalid('branchId')">
+            <option value="">{{ rules()?.branch === 'required' ? 'Select branch' : 'Not applicable' }}</option>
+            @for (b of branches(); track b.id) {
+              <option [value]="b.id">{{ b.name }}</option>
+            }
+          </select>
+          @if (invalid('branchId')) {
+            <p class="form-error">A {{ roleLabels[roleName()!] | lowercase }} must have a branch.</p>
+          } @else if (roleName() && rules()?.branch === 'forbidden') {
+            <p class="form-hint">{{ roleLabels[roleName()!] }}s are not assigned to a branch.</p>
+          }
+        </div>
+
+        @if (rules()?.department === 'required') {
+          <div>
+            <label for="departmentId" class="form-label">Department <span class="text-red-500">*</span></label>
+            <select id="departmentId" formControlName="departmentId" class="form-input" [class.is-invalid]="invalid('departmentId')">
+              <option value="">Select department</option>
+              @for (d of departments(); track d.id) {
+                <option [value]="d.id">{{ d.name }}</option>
+              }
+            </select>
+            @if (invalid('departmentId')) { <p class="form-error">A doctor must have a department.</p> }
+          </div>
+          <div>
+            <label for="specialization" class="form-label">Specialization</label>
+            <input id="specialization" formControlName="specialization" maxlength="100" placeholder="e.g. Dermatologist" class="form-input" />
+          </div>
+        }
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="gender" class="form-label">Gender</label>
+            <select id="gender" formControlName="gender" class="form-input">
+              <option value="">—</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label for="dateOfBirth" class="form-label">Date of Birth</label>
+            <input id="dateOfBirth" type="date" formControlName="dateOfBirth" class="form-input" />
+          </div>
+        </div>
+      </div>
+
+      @if (!isEdit()) {
+        <div>
+          <label for="description" class="form-label">Description</label>
+          <textarea id="description" rows="2" formControlName="description" placeholder="Job title or notes, e.g. Clinic receptionist" class="form-input"></textarea>
+        </div>
+      }
+
+      <div class="grid gap-5 border-t border-slate-100 pt-5 md:grid-cols-2">
+        <div>
+          <label for="password" class="form-label">
+            {{ isEdit() ? 'New Password' : 'Password' }} @if (!isEdit()) { <span class="text-red-500">*</span> }
+          </label>
+          <input
+            id="password"
+            type="password"
+            formControlName="password"
+            autocomplete="new-password"
+            [placeholder]="isEdit() ? 'Leave blank to keep the current password' : 'At least 6 characters'"
+            class="form-input"
+            [class.is-invalid]="invalid('password')"
+          />
+          @if (invalid('password')) { <p class="form-error">Password must be at least 6 characters.</p> }
+        </div>
+        <div>
+          <label for="confirmPassword" class="form-label">
+            Confirm Password @if (!isEdit()) { <span class="text-red-500">*</span> }
+          </label>
+          <input
+            id="confirmPassword"
+            type="password"
+            formControlName="confirmPassword"
+            autocomplete="new-password"
+            placeholder="Re-type the password"
+            class="form-input"
+            [class.is-invalid]="mismatch()"
+          />
+          @if (mismatch()) { <p class="form-error">Passwords don't match.</p> }
+        </div>
+      </div>
+
+      @if (!isEdit()) {
+        <div class="flex gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
+          <svg lucideShieldCheck [size]="18" class="mt-0.5 shrink-0 text-emerald-600"></svg>
+          <div>
+            <p class="font-semibold text-emerald-800">Credential &amp; Access Policy</p>
+            <p class="text-emerald-700">
+              New accounts are active immediately. Share the password with the user securely; they sign in with their username.
+            </p>
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
+      <a routerLink="/users" class="btn-secondary">Cancel</a>
+      <button type="submit" class="btn-primary px-6" [disabled]="saving() || loading()">
+        @if (saving()) {
+          <svg lucideLoaderCircle [size]="16" class="animate-spin"></svg> Saving…
+        } @else {
+          {{ isEdit() ? 'Save Changes' : 'Save' }}
+        }
+      </button>
+    </div>
+  </form>
+}

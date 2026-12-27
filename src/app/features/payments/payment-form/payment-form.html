@@ -1,0 +1,149 @@
+<app-page-header
+  [title]="isEdit() ? 'Payment' : 'Record Payment'"
+  [subtitle]="isEdit() ? 'Review or correct this payment record.' : 'Record a patient payment against a booking.'"
+  [back]="{ label: 'Back to Payments', link: '/payments' }"
+  [crumbs]="[{ label: 'Admin' }, { label: 'Finance' }, { label: 'Payments', link: '/payments' }, { label: isEdit() ? 'Payment' : 'Record Payment' }]"
+/>
+
+@if (loadError(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <a routerLink="/payments" class="font-medium underline">Back to list</a>
+  </app-alert>
+} @else {
+  <div class="mt-5 grid gap-5 lg:grid-cols-[1fr_320px]">
+    <form class="card" [class.opacity-60]="loading()" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div class="flex items-start gap-3 rounded-t-2xl border-b border-slate-100 bg-slate-50/60 px-6 py-4">
+        <span class="rounded-lg bg-brand-50 p-2 text-brand-600"><svg lucideReceipt [size]="20"></svg></span>
+        <div>
+          <h2 class="font-semibold text-slate-900">Transaction Setup</h2>
+          <p class="text-sm text-slate-500">One payment per booking. Amounts are in USD.</p>
+        </div>
+      </div>
+
+      <div class="space-y-5 p-6">
+        @if (saveError(); as message) {
+          <app-alert [message]="message" />
+        }
+        @if (readOnly()) {
+          <div class="flex gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+            <svg lucideLock [size]="18" class="mt-0.5 shrink-0"></svg> This payment was refunded and can no longer be changed.
+          </div>
+        }
+
+        <div>
+          <label for="bookingId" class="form-label">Booking <span class="text-red-500">*</span></label>
+          <select id="bookingId" formControlName="bookingId" class="form-input" [class.is-invalid]="invalid('bookingId')">
+            @if (isEdit()) {
+              <option [value]="booking()?.id">#{{ booking()?.id }} — {{ booking()?.patient?.fullName }}</option>
+            } @else {
+              <option value="">{{ bookings().length ? 'Select booking' : 'No bookings are waiting for payment' }}</option>
+              @for (b of bookings(); track b.id) {
+                <option [value]="b.id">#{{ b.id }} — {{ b.patient.fullName }} · {{ b.slot.doctor.fullName }} · {{ b.slot.appointmentDate }}</option>
+              }
+            }
+          </select>
+          @if (invalid('bookingId')) { <p class="form-error">Choose a booking.</p> }
+          @else if (!isEdit()) { <p class="form-hint">Lists active bookings without a payment record.</p> }
+        </div>
+
+        <div class="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label for="amount" class="form-label">Charge Amount <span class="text-red-500">*</span></label>
+            <div class="relative">
+              <span class="pointer-events-none absolute top-1/2 left-3 mt-[3px] -translate-y-1/2 text-sm text-slate-500">$</span>
+              <input id="amount" inputmode="decimal" formControlName="amount" placeholder="15.00" class="form-input pl-7" [class.is-invalid]="invalid('amount')" />
+            </div>
+            @if (invalid('amount')) { <p class="form-error">Enter an amount above 0 with at most 2 decimals.</p> }
+          </div>
+          <div>
+            <label for="paymentMethod" class="form-label">Payment Method</label>
+            <select id="paymentMethod" formControlName="paymentMethod" class="form-input">
+              <option value="">Not set</option>
+              @for (m of methods; track m[0]) {
+                <option [value]="m[0]">{{ m[1] }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label for="transactionRef" class="form-label">Reference / Transaction ID</label>
+            <input id="transactionRef" formControlName="transactionRef" maxlength="100" placeholder="e.g. TRX-000002" class="form-input" />
+          </div>
+          @if (!isEdit()) {
+            <fieldset>
+              <legend class="form-label">Status</legend>
+              <div class="mt-3 flex gap-5 text-sm">
+                <label class="flex items-center gap-2"><input type="radio" formControlName="paymentStatus" value="paid" class="accent-brand-600" /> Paid now</label>
+                <label class="flex items-center gap-2"><input type="radio" formControlName="paymentStatus" value="unpaid" class="accent-brand-600" /> Unpaid (invoice)</label>
+              </div>
+            </fieldset>
+          }
+        </div>
+
+        <div>
+          <label for="description" class="form-label">Billing Notes</label>
+          <textarea id="description" rows="2" formControlName="description" placeholder="e.g. Payment completed via QR" class="form-input"></textarea>
+        </div>
+      </div>
+
+      @if (!readOnly()) {
+        <div class="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
+          <a routerLink="/payments" class="btn-secondary">Cancel</a>
+          <button type="submit" class="btn-primary px-6" [disabled]="saving() || loading()">
+            @if (saving()) {
+              <svg lucideLoaderCircle [size]="16" class="animate-spin"></svg> Saving…
+            } @else {
+              {{ isEdit() ? 'Save Changes' : 'Confirm Payment' }}
+            }
+          </button>
+        </div>
+      }
+    </form>
+
+    <!-- Invoice summary -->
+    <aside class="card h-fit p-5">
+      <div class="flex items-center justify-between">
+        <p class="text-xs font-semibold tracking-wider text-slate-500 uppercase">Invoice Summary</p>
+        @if (payment(); as p) {
+          <app-payment-status-badge [status]="p.paymentStatus" />
+        }
+      </div>
+      @if (booking(); as b) {
+        <div class="mt-4 flex items-center gap-3">
+          <app-avatar [name]="b.patient.fullName" [size]="40" />
+          <div>
+            <p class="font-semibold text-slate-900">{{ b.patient.fullName }}</p>
+            <p class="text-xs text-slate-500">&#64;{{ b.patient.username }} · #{{ b.id }}</p>
+          </div>
+        </div>
+        <dl class="mt-4 space-y-2 text-sm">
+          <div class="flex justify-between gap-3"><dt class="text-slate-500">Department</dt><dd class="text-right">{{ b.slot.department?.name ?? '—' }}</dd></div>
+          <div class="flex justify-between gap-3"><dt class="text-slate-500">Doctor</dt><dd class="text-right">{{ b.slot.doctor.fullName }}</dd></div>
+          <div class="flex justify-between gap-3"><dt class="text-slate-500">Date</dt><dd class="text-right">{{ dayLabel(b.slot.appointmentDate) }}, {{ clockTime(b.slot.startTime) }}</dd></div>
+          <div class="flex justify-between gap-3"><dt class="text-slate-500">Room</dt><dd class="text-right">{{ b.slot.room.roomNumber }} · {{ b.slot.branch.name }}</dd></div>
+        </dl>
+        <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
+          <span class="font-semibold text-slate-900">Total</span>
+          <span class="text-lg font-bold text-slate-900">{{ money(amount()) }}</span>
+        </div>
+        @if (payment(); as p) {
+          @if (nextStatus[p.paymentStatus]; as to) {
+            <button
+              type="button"
+              class="mt-4 w-full"
+              [class]="to === 'paid' ? 'btn-primary' : 'btn-secondary !border-red-200 !text-red-600'"
+              [disabled]="statusBusy()"
+              (click)="advanceStatus(to)"
+            >
+              {{ to === 'paid' ? 'Mark as Paid' : 'Refund Payment' }}
+            </button>
+          }
+        }
+      } @else {
+        <p class="mt-4 text-sm text-slate-500">Select a booking to see its details.</p>
+      }
+    </aside>
+  </div>
+}

@@ -1,0 +1,148 @@
+<div class="min-h-screen lg:pl-64">
+  <!-- Mobile backdrop -->
+  @if (sidebarOpen()) {
+    <div class="fixed inset-0 z-30 bg-slate-900/40 lg:hidden" (click)="sidebarOpen.set(false)"></div>
+  }
+
+  <!-- Sidebar -->
+  <aside
+    class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-sidebar transition-transform duration-200 lg:translate-x-0"
+    [class.-translate-x-full]="!sidebarOpen()"
+  >
+    <div class="flex items-start justify-between px-5 pt-5 pb-6">
+      <div>
+        <p class="text-2xl font-bold tracking-tight text-white">CRAS</p>
+        <p class="mt-0.5 text-[11px] whitespace-nowrap text-sidebar-muted">Clinic Resource &amp; Appointment System</p>
+      </div>
+      <button
+        type="button"
+        class="rounded p-1 text-sidebar-muted hover:text-white lg:hidden"
+        aria-label="Close menu"
+        (click)="sidebarOpen.set(false)"
+      >
+        <svg lucideX [size]="20"></svg>
+      </button>
+    </div>
+
+    <nav class="no-scrollbar flex-1 space-y-6 overflow-y-auto px-4 pb-6">
+      @for (group of nav(); track group.title) {
+        <div>
+          @if (group.title) {
+            <p class="mb-2 px-3 text-[11px] font-semibold tracking-wider text-sidebar-muted uppercase">
+              {{ group.title }}
+            </p>
+          }
+          <ul class="space-y-1">
+            @for (item of group.items; track item.path) {
+              <li>
+                <a
+                  [routerLink]="item.path"
+                  routerLinkActive="!bg-brand-600 !text-white shadow-sm"
+                  class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-200/90 transition-colors hover:bg-white/5 hover:text-white"
+                >
+                  <svg [lucideIcon]="item.icon" [size]="18"></svg>
+                  {{ item.label }}
+                </a>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </nav>
+  </aside>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/95 backdrop-blur">
+    <div class="flex items-center gap-3 px-4 py-3 sm:px-6">
+      <button
+        type="button"
+        class="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+        aria-label="Open menu"
+        (click)="sidebarOpen.set(true)"
+      >
+        <svg lucideMenu [size]="20"></svg>
+      </button>
+
+      <div class="relative hidden max-w-sm flex-1 sm:block">
+        <svg
+          lucideSearch
+          [size]="16"
+          class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"
+        ></svg>
+        <input
+          type="search"
+          placeholder="Search by patient, doctor or Booking ID..."
+          class="w-full rounded-lg border border-transparent bg-slate-100/80 py-2 pr-3 pl-9 text-sm placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none"
+        />
+      </div>
+
+      <div class="ml-auto flex items-center gap-3">
+        <span
+          class="hidden items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 md:flex"
+        >
+          <span class="size-2 rounded-full bg-emerald-500"></span>
+          System Online
+        </span>
+
+        @if (branches().length > 0) {
+          <label class="relative hidden md:block">
+            <span class="sr-only">Branch</span>
+            <select
+              class="appearance-none rounded-lg border border-slate-200 bg-white py-2 pr-9 pl-3 text-sm text-slate-700 focus:border-brand-500 focus:outline-none"
+            >
+              @for (branch of branches(); track branch.id) {
+                <option [value]="branch.id">Branch: {{ branch.name }}</option>
+              }
+            </select>
+            <svg
+              lucideChevronDown
+              [size]="16"
+              class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-slate-400"
+            ></svg>
+          </label>
+        }
+
+        <span class="hidden h-8 w-px bg-slate-200 md:block"></span>
+
+        <div class="relative">
+          <button
+            type="button"
+            class="flex items-center gap-3 rounded-lg px-2 py-1 hover:bg-slate-50"
+            [attr.aria-expanded]="userMenuOpen()"
+            (click)="userMenuOpen.set(!userMenuOpen())"
+          >
+            <app-avatar [name]="user()?.fullName ?? ''" [size]="34" />
+            <span class="hidden text-left sm:block">
+              <span class="block text-sm font-semibold text-slate-900">{{ user()?.fullName }}</span>
+              <span class="block text-xs text-slate-500">{{ roleTitle() }}</span>
+            </span>
+            <svg lucideChevronDown [size]="16" class="text-slate-400"></svg>
+          </button>
+
+          @if (userMenuOpen()) {
+            <div class="fixed inset-0 z-10" (click)="userMenuOpen.set(false)"></div>
+            <div
+              class="absolute right-0 z-20 mt-2 w-48 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+            >
+              <p class="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">
+                Signed in as <span class="font-medium text-slate-700">{{ user()?.username }}</span>
+              </p>
+              <button
+                type="button"
+                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                (click)="signOut()"
+              >
+                <svg lucideLogOut [size]="16"></svg>
+                Sign out
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="p-4 sm:p-6">
+    <router-outlet />
+  </main>
+</div>

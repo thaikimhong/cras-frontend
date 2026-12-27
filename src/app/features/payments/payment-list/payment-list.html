@@ -1,0 +1,209 @@
+<app-page-header
+  title="Payments & Invoicing"
+  subtitle="Record and settle patient payments for bookings."
+  [crumbs]="[{ label: 'Admin' }, { label: 'Finance' }, { label: 'Payments' }]"
+>
+  <a routerLink="/payments/new" class="btn-primary"><svg lucidePlus [size]="18"></svg> Payment</a>
+</app-page-header>
+
+@if (flash(); as message) {
+  <app-alert class="mt-5 block" type="success" [message]="message" dismissible (dismiss)="flash.set(null)" />
+}
+@if (error(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <button type="button" class="font-medium underline" (click)="load()">Retry</button>
+  </app-alert>
+}
+@if (actionError(); as message) {
+  <app-alert class="mt-5 block" [message]="message" dismissible (dismiss)="actionError.set(null)" />
+}
+
+<!-- Summary -->
+<div class="card mt-5 flex flex-wrap gap-3 p-3 text-sm">
+  <span class="rounded-lg bg-slate-100 px-3 py-2 text-slate-700">
+    Total Collected <strong class="ml-1 text-base text-slate-900">{{ money(summary().collected) }}</strong>
+    <span class="block text-xs text-slate-500">{{ summary().count.paid }} paid {{ summary().count.paid === 1 ? 'payment' : 'payments' }}</span>
+  </span>
+  <span class="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">
+    Unpaid ({{ summary().count.unpaid }})
+    <span class="block text-xs">{{ money(summary().outstanding) }} outstanding</span>
+  </span>
+  <span class="rounded-lg bg-red-50 px-3 py-2 text-red-700">
+    Refunded ({{ summary().count.refunded }})
+    <span class="block text-xs">{{ money(summary().refunded) }} total</span>
+  </span>
+  <span class="rounded-lg bg-sky-50 px-3 py-2 text-sky-800">
+    Awaiting Invoice ({{ summary().count.none }})
+    <span class="block text-xs">active bookings with no payment</span>
+  </span>
+</div>
+
+<!-- Filters -->
+<div class="card mt-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]">
+  <div class="relative">
+    <svg lucideSearch [size]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"></svg>
+    <input
+      type="search"
+      placeholder="Search booking ID, patient, doctor, transaction ref..."
+      class="form-input !mt-0 pl-9"
+      [value]="search()"
+      (input)="search.set($any($event.target).value); paging.reset()"
+    />
+  </div>
+  <select class="form-input !mt-0" aria-label="Filter by payment status" [value]="statusFilter()" (change)="setStatus($any($event.target).value)">
+    <option value="">All Statuses</option>
+    <option value="paid">Paid</option>
+    <option value="unpaid">Unpaid</option>
+    <option value="refunded">Refunded</option>
+    <option value="none">No payment yet</option>
+  </select>
+  <select class="form-input !mt-0" aria-label="Filter by payment method" [value]="methodFilter()" (change)="setMethod($any($event.target).value)">
+    <option value="">All Methods</option>
+    @for (m of methodLabels | keyvalue; track m.key) {
+      <option [value]="m.key">{{ m.value }}</option>
+    }
+  </select>
+  <input type="date" class="form-input !mt-0" aria-label="Appointment date" [value]="date()" (change)="setDate($any($event.target).value)" />
+  <div class="flex items-center gap-2">
+    <button type="button" class="btn-secondary" (click)="resetFilters()">Reset</button>
+    <button type="button" class="btn-secondary px-3" aria-label="Refresh" [disabled]="loading()" (click)="load()">
+      <svg lucideRefreshCw [size]="16" [class.animate-spin]="loading()"></svg>
+    </button>
+  </div>
+</div>
+
+<!-- Table -->
+<div class="card mt-4 overflow-hidden" [class.opacity-60]="loading() && bookings().length > 0">
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[1040px] text-sm">
+      <thead class="border-b border-slate-100 bg-slate-50/60">
+        <tr>
+          <th class="th pl-5">No.</th>
+          <th class="th">Booking / Invoice</th>
+          <th class="th">Patient</th>
+          <th class="th">Service / Doctor</th>
+          <th class="th text-right">Amount</th>
+          <th class="th">Method</th>
+          <th class="th">Appointment</th>
+          <th class="th">Status</th>
+          <th class="th pr-5 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        @if (loading() && bookings().length === 0) {
+          <tr><td colspan="9" class="td py-12 text-center text-slate-500">Loading payments…</td></tr>
+        } @else {
+          @for (b of paging.rows(); track b.id; let i = $index) {
+            <tr class="hover:bg-slate-50/50">
+              <td class="td pl-5 text-slate-500">{{ paging.offset() + i + 1 }}</td>
+              <td class="td whitespace-nowrap">
+                <p class="font-semibold text-brand-600">#{{ b.id }}</p>
+                @if (b.payment) {
+                  <p class="text-xs text-slate-400">PAY-{{ b.payment.id }}</p>
+                }
+              </td>
+              <td class="td">
+                <div class="flex items-center gap-2.5">
+                  <app-avatar [name]="b.patient.fullName" />
+                  <div>
+                    <p class="font-medium text-slate-800">{{ b.patient.fullName }}</p>
+                    <p class="text-xs text-slate-400">&#64;{{ b.patient.username }}</p>
+                  </div>
+                </div>
+              </td>
+              <td class="td">
+                <p class="font-medium text-slate-800">{{ b.slot.department?.name ?? 'Consultation' }}</p>
+                <p class="text-xs text-slate-400">{{ b.slot.doctor.fullName }}</p>
+              </td>
+              <td class="td text-right font-semibold whitespace-nowrap text-slate-900">
+                {{ b.payment ? money(b.payment.amount) : '—' }}
+              </td>
+              <td class="td whitespace-nowrap">
+                @if (b.payment) {
+                  @if (details().get(b.payment.id); as p) {
+                    <span class="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-700">
+                      <svg lucideCreditCard [size]="12"></svg>{{ p.paymentMethod ? methodLabels[p.paymentMethod] : 'Not set' }}
+                    </span>
+                    @if (p.transactionRef) {
+                      <p class="mt-0.5 text-[11px] text-slate-400">{{ p.transactionRef }}</p>
+                    }
+                  } @else {
+                    <span class="text-xs text-slate-400">…</span>
+                  }
+                } @else {
+                  <span class="text-slate-400">—</span>
+                }
+              </td>
+              <td class="td text-xs whitespace-nowrap text-slate-600">
+                {{ dayLabel(b.slot.appointmentDate) }} {{ b.slot.appointmentDate.slice(0, 4) }}<br />{{ clockTime(b.slot.startTime) }}
+              </td>
+              <td class="td">
+                <app-payment-status-badge [status]="b.payment?.paymentStatus ?? null" />
+                @if (b.status === 'cancelled') {
+                  <p class="mt-0.5 text-[11px] text-slate-400">Booking cancelled</p>
+                }
+              </td>
+              <td class="td pr-5 text-right whitespace-nowrap">
+                @if (b.payment; as p) {
+                  @if (nextStatus[p.paymentStatus]; as to) {
+                    <button
+                      type="button"
+                      class="ml-1 rounded-lg px-2.5 py-1 text-xs font-semibold disabled:opacity-50"
+                      [class]="to === 'paid' ? 'bg-brand-600 text-white hover:bg-brand-700' : 'border border-red-200 text-red-600 hover:bg-red-50'"
+                      [disabled]="busyId() === p.id"
+                      (click)="confirming.set({ booking: b, to })"
+                    >
+                      {{ to === 'paid' ? 'Mark Paid' : 'Refund' }}
+                    </button>
+                  }
+                  <a [routerLink]="['/payments', p.id, 'edit']" class="ml-1 px-1.5 text-xs font-medium text-slate-600 hover:underline">
+                    {{ p.paymentStatus === 'refunded' ? 'View' : 'Edit' }}
+                  </a>
+                } @else if (b.status !== 'cancelled') {
+                  <a routerLink="/payments/new" [queryParams]="{ bookingId: b.id }" class="rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-brand-700">
+                    Record Payment
+                  </a>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="9" class="td py-12 text-center text-slate-500">No bookings match these filters.</td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination
+    noun="bookings"
+    [page]="paging.page()"
+    [pageSize]="paging.pageSize()"
+    [total]="paging.total()"
+    (pageChange)="paging.setPage($event)"
+    (pageSizeChange)="paging.setPageSize($event)"
+  />
+</div>
+
+@if (confirming(); as c) {
+  <app-dialog [label]="c.to === 'paid' ? 'Mark paid' : 'Refund payment'" [width]="440" (close)="confirming.set(null)">
+    <h2 dialogHeader class="text-lg font-semibold text-slate-900">
+      {{ c.to === 'paid' ? 'Mark payment as paid?' : 'Refund this payment?' }}
+    </h2>
+    <p class="text-sm text-slate-600">
+      #{{ c.booking.id }} · {{ c.booking.patient.fullName }} · {{ money(c.booking.payment!.amount) }}.
+      @if (c.to === 'refunded') {
+        A refunded payment can't be edited or changed again.
+      }
+    </p>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="confirming.set(null)">Cancel</button>
+      <button
+        type="button"
+        class="btn-primary"
+        [class]="c.to === 'refunded' ? '!bg-red-600 hover:!bg-red-700' : ''"
+        (click)="setPaymentStatus(c.booking, c.to)"
+      >
+        {{ c.to === 'paid' ? 'Mark Paid' : 'Refund' }}
+      </button>
+    </ng-container>
+  </app-dialog>
+}

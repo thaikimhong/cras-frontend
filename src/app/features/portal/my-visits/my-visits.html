@@ -1,0 +1,126 @@
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">{{ isHistory() ? 'Visit History' : 'My Bookings' }}</h1>
+    <p class="mt-1 text-sm text-slate-500">
+      {{ isHistory() ? 'Your past, completed and cancelled visits.' : 'Your upcoming appointments. You can cancel before you check in.' }}
+    </p>
+  </div>
+  <div class="flex gap-2">
+    <button type="button" class="btn-secondary" [disabled]="portal.loading()" (click)="portal.load()">
+      <svg lucideRefreshCw [size]="16" [class.animate-spin]="portal.loading()"></svg> Refresh
+    </button>
+    <a routerLink="/portal/book" class="btn-primary"><svg lucideCalendarPlus [size]="16"></svg> Book a Visit</a>
+  </div>
+</div>
+
+@if (flash(); as message) {
+  <app-alert class="mt-5 block" type="success" [message]="message" dismissible (dismiss)="flash.set(null)" />
+}
+@if (portal.error(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <button type="button" class="font-medium underline" (click)="portal.load()">Retry</button>
+  </app-alert>
+}
+@if (actionError(); as message) {
+  <app-alert class="mt-5 block" [message]="message" dismissible (dismiss)="actionError.set(null)" />
+}
+
+@if (isHistory()) {
+  <div class="card mt-5 grid gap-3 p-3 sm:grid-cols-[2fr_1fr]">
+    <div class="relative">
+      <svg lucideSearch [size]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"></svg>
+      <input
+        type="search"
+        placeholder="Search booking ID, doctor, department..."
+        class="form-input !mt-0 pl-9"
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </div>
+    <select class="form-input !mt-0" aria-label="Filter by status" [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)">
+      <option value="">All statuses</option>
+      <option value="completed">Completed</option>
+      <option value="cancelled">Cancelled</option>
+      <option value="no_show">No-Show</option>
+      <option value="confirmed">Confirmed (past date)</option>
+    </select>
+  </div>
+}
+
+@if (portal.unauthorized()) {
+  <app-sign-in-prompt class="mt-5 block" message="Sign in to see your bookings." />
+}
+
+<div class="mt-5 space-y-3">
+  @if (!portal.loaded() && portal.loading()) {
+    <p class="card p-8 text-center text-sm text-slate-500">Loading your bookings…</p>
+  }
+  @if (!portal.unauthorized()) {
+    @for (b of rows(); track b.id) {
+    <article class="card flex flex-wrap items-center gap-4 p-4 sm:p-5">
+      <div class="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+        <span class="text-[10px] font-semibold uppercase">{{ dayLabel(b.slot.appointmentDate).split(' ')[2] }}</span>
+        <span class="text-lg leading-none font-bold">{{ b.slot.appointmentDate.slice(8, 10) }}</span>
+      </div>
+      <div class="min-w-0 flex-1">
+        <p class="font-semibold text-slate-900">
+          {{ dayLabel(b.slot.appointmentDate) }} {{ b.slot.appointmentDate.slice(0, 4) }} · {{ clockTime(b.slot.startTime) }}
+          <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">{{ minutesBetween(b.slot.startTime, b.slot.endTime) }} min</span>
+        </p>
+        <p class="text-sm text-slate-600">
+          {{ b.slot.doctor.fullName }}{{ b.slot.department ? ' · ' + b.slot.department.name : '' }} · {{ b.slot.branch.name }}, {{ b.slot.room.roomNumber }}
+        </p>
+        <p class="mt-0.5 text-xs text-slate-500">
+          <span class="font-semibold text-brand-600">#{{ b.id }}</span>
+          @if (b.complaintNotes) {
+            · {{ b.complaintNotes }}
+          }
+        </p>
+      </div>
+      <div class="flex flex-col items-end gap-1.5">
+        <app-booking-status-badge [status]="b.status" />
+        @if (b.payment) {
+          <span class="flex items-center gap-1.5 text-xs text-slate-500">
+            <app-payment-status-badge [status]="b.payment.paymentStatus" /> $ {{ b.payment.amount }}
+          </span>
+        }
+        @if (canCancel(b) && !isHistory()) {
+          <button
+            type="button"
+            class="text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
+            [disabled]="busyId() === b.id"
+            (click)="cancelling.set(b)"
+          >
+            Cancel booking
+          </button>
+        }
+      </div>
+    </article>
+  } @empty {
+    @if (portal.loaded()) {
+      <div class="card p-10 text-center">
+        <p class="text-sm text-slate-500">
+          {{ isHistory() ? (search() || statusFilter() ? 'No visits match these filters.' : 'No past visits yet.') : 'You have no upcoming visits.' }}
+        </p>
+        @if (!isHistory()) {
+          <a routerLink="/portal/book" class="btn-primary mt-4">Book a Visit</a>
+        }
+      </div>
+    }
+  }
+  }
+</div>
+
+@if (cancelling(); as v) {
+  <app-dialog label="Cancel booking" [width]="440" (close)="cancelling.set(null)">
+    <h2 dialogHeader class="text-lg font-semibold text-slate-900">Cancel booking #{{ v.id }}?</h2>
+    <p class="text-sm text-slate-600">
+      Your visit with {{ v.slot.doctor.fullName }} on {{ dayLabel(v.slot.appointmentDate) }} at {{ clockTime(v.slot.startTime) }} will be
+      cancelled and the time slot released to other patients.
+    </p>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="cancelling.set(null)">Keep booking</button>
+      <button type="button" class="btn-primary !bg-red-600 hover:!bg-red-700" (click)="cancel(v)">Cancel Booking</button>
+    </ng-container>
+  </app-dialog>
+}

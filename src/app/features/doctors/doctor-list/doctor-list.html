@@ -1,0 +1,218 @@
+<app-page-header
+  title="Doctors"
+  subtitle="Manage clinic physicians, their department and branch assignments, and account status."
+  [crumbs]="[{ label: 'Admin' }, { label: 'Clinic Management' }, { label: 'Doctors & Departments' }]"
+>
+  <a routerLink="/doctors/new" class="btn-primary"><svg lucidePlus [size]="18"></svg> Add Doctor</a>
+</app-page-header>
+
+<div class="mt-4"><app-doctor-tabs /></div>
+
+@if (flash(); as message) {
+  <app-alert class="mt-5 block" type="success" [message]="message" dismissible (dismiss)="flash.set(null)" />
+}
+@if (error(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <button type="button" class="font-medium underline" (click)="load()">Retry</button>
+  </app-alert>
+}
+@if (actionError(); as message) {
+  <app-alert class="mt-5 block" [message]="message" dismissible (dismiss)="actionError.set(null)" />
+}
+
+<!-- Summary -->
+<div class="card mt-5 flex flex-wrap gap-3 p-3">
+  <span class="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">
+    <svg lucideStethoscope [size]="16" class="text-slate-500"></svg>
+    Total Doctors <strong class="text-base text-slate-900">{{ doctors().length }}</strong>
+  </span>
+  <span class="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+    <span class="size-2 rounded-full bg-emerald-500"></span> Active <strong>{{ activeCount() }}</strong>
+  </span>
+  <span class="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">
+    <span class="size-2 rounded-full bg-slate-400"></span> Inactive <strong>{{ doctors().length - activeCount() }}</strong>
+  </span>
+  <span class="flex items-center gap-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">
+    <svg lucideLayers [size]="16"></svg> Departments <strong>{{ departments().length }}</strong>
+  </span>
+</div>
+
+<!-- Filters -->
+<div class="card mt-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]">
+  <div class="relative">
+    <svg lucideSearch [size]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"></svg>
+    <input
+      type="search"
+      placeholder="Search doctor, username, specialty..."
+      class="form-input !mt-0 pl-9"
+      [value]="search()"
+      (input)="setFilter(search, $any($event.target).value)"
+    />
+  </div>
+  <select
+    class="form-input !mt-0"
+    aria-label="Filter by department"
+    [value]="departmentFilter() ?? ''"
+    (change)="setFilter(departmentFilter, toNumberOrNull($any($event.target).value))"
+  >
+    <option value="">All Departments</option>
+    @for (d of departments(); track d.id) {
+      <option [value]="d.id">{{ d.name }}</option>
+    }
+  </select>
+  <select
+    class="form-input !mt-0"
+    aria-label="Filter by branch"
+    [value]="branchFilter() ?? ''"
+    (change)="setFilter(branchFilter, toNumberOrNull($any($event.target).value))"
+  >
+    <option value="">All Branches</option>
+    @for (b of branches(); track b.id) {
+      <option [value]="b.id">{{ b.name }}</option>
+    }
+  </select>
+  <select
+    class="form-input !mt-0"
+    aria-label="Filter by status"
+    [value]="statusFilter()"
+    (change)="setFilter(statusFilter, $any($event.target).value)"
+  >
+    <option value="all">All Statuses</option>
+    <option value="active">Active</option>
+    <option value="inactive">Inactive</option>
+  </select>
+  <div class="flex items-center gap-2">
+    <button type="button" class="btn-secondary" [disabled]="!hasFilters()" (click)="resetFilters()">Reset</button>
+    <button type="button" class="btn-secondary px-3" aria-label="Refresh" [disabled]="loading()" (click)="load()">
+      <svg lucideRefreshCw [size]="16" [class.animate-spin]="loading()"></svg>
+    </button>
+  </div>
+</div>
+
+<!-- Table -->
+<div class="card mt-4 overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[900px] text-sm">
+      <thead class="border-b border-slate-100 bg-slate-50/60">
+        <tr>
+          <th class="th pl-5">No.</th>
+          <th class="th">Doctor</th>
+          <th class="th">Specialization</th>
+          <th class="th">Department</th>
+          <th class="th">Branch</th>
+          <th class="th">Status</th>
+          <th class="th pr-5 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        @if (loading() && doctors().length === 0) {
+          <tr><td colspan="7" class="td py-12 text-center text-slate-500">Loading doctors…</td></tr>
+        } @else {
+          @for (doctor of paging.rows(); track doctor.id; let i = $index) {
+            <tr class="hover:bg-slate-50/50">
+              <td class="td pl-5 text-slate-500">{{ paging.offset() + i + 1 }}</td>
+              <td class="td">
+                <div class="flex items-center gap-3">
+                  <app-avatar [name]="doctor.fullName" [size]="34" />
+                  <div>
+                    <p class="font-semibold text-slate-900">{{ doctor.fullName }}</p>
+                    <p class="text-xs text-slate-400">&#64;{{ doctor.username }}</p>
+                  </div>
+                </div>
+              </td>
+              <td class="td text-slate-700">{{ doctor.specialization || '—' }}</td>
+              <td class="td">
+                <span class="rounded-md bg-sky-50 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-sky-700">{{ doctor.department.name }}</span>
+              </td>
+              <td class="td text-slate-700">{{ doctor.branch.name }}</td>
+              <td class="td"><app-status-badge [active]="doctor.isActive" /></td>
+              <td class="td pr-5 text-right whitespace-nowrap">
+                <button type="button" class="px-1.5 font-medium text-brand-600 hover:underline" (click)="viewing.set(doctor)">View</button>
+                <a [routerLink]="['/doctors', doctor.id, 'edit']" class="px-1.5 font-medium text-slate-600 hover:underline">Edit</a>
+                <button
+                  type="button"
+                  class="px-1.5 font-medium hover:underline disabled:opacity-50"
+                  [class]="doctor.isActive ? 'text-red-600' : 'text-emerald-700'"
+                  [disabled]="togglingId() === doctor.id"
+                  (click)="confirming.set(doctor)"
+                >
+                  {{ doctor.isActive ? 'Deactivate' : 'Activate' }}
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="td py-12 text-center text-slate-500">
+                {{ hasFilters() ? 'No doctors match these filters.' : 'No doctors yet.' }}
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination
+    noun="doctors"
+    [page]="paging.page()"
+    [pageSize]="paging.pageSize()"
+    [total]="paging.total()"
+    (pageChange)="paging.setPage($event)"
+    (pageSizeChange)="paging.setPageSize($event)"
+  />
+</div>
+
+<!-- View -->
+@if (viewing(); as doctor) {
+  <app-dialog [label]="doctor.fullName" (close)="viewing.set(null)">
+    <div dialogHeader class="flex items-center gap-3">
+      <app-avatar [name]="doctor.fullName" [size]="44" />
+      <div>
+        <h2 class="text-lg font-semibold text-slate-900">{{ doctor.fullName }}</h2>
+        <p class="text-xs text-slate-400">&#64;{{ doctor.username }}</p>
+      </div>
+    </div>
+    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+      <div><dt class="text-xs text-slate-500">Status</dt><dd class="mt-0.5"><app-status-badge [active]="doctor.isActive" /></dd></div>
+      <div><dt class="text-xs text-slate-500">Specialization</dt><dd>{{ doctor.specialization || '—' }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Department</dt><dd>{{ doctor.department.name }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Branch</dt><dd>{{ doctor.branch.name }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Email</dt><dd class="break-all">{{ doctor.email || '—' }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Phone</dt><dd>{{ doctor.tel || '—' }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Gender</dt><dd class="capitalize">{{ doctor.gender || '—' }}</dd></div>
+      <div><dt class="text-xs text-slate-500">Date of birth</dt><dd>{{ doctor.dateOfBirth || '—' }}</dd></div>
+      <div class="col-span-2"><dt class="text-xs text-slate-500">Description</dt><dd class="whitespace-pre-line">{{ doctor.description || '—' }}</dd></div>
+    </dl>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="viewing.set(null)">Close</button>
+      <a [routerLink]="['/doctors', doctor.id, 'edit']" class="btn-primary">Edit Doctor</a>
+    </ng-container>
+  </app-dialog>
+}
+
+<!-- Confirm activate / deactivate -->
+@if (confirming(); as doctor) {
+  <app-dialog [label]="(doctor.isActive ? 'Deactivate ' : 'Activate ') + doctor.fullName" [width]="440" (close)="confirming.set(null)">
+    <h2 dialogHeader class="text-lg font-semibold text-slate-900">
+      {{ doctor.isActive ? 'Deactivate' : 'Activate' }} {{ doctor.fullName }}?
+    </h2>
+    <p class="text-sm text-slate-600">
+      @if (doctor.isActive) {
+        They will no longer be able to sign in. Their existing time slots and bookings are not changed.
+      } @else {
+        They will be able to sign in again.
+      }
+    </p>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="confirming.set(null)">Cancel</button>
+      @if (doctor.isActive) {
+        <button type="button" class="btn-primary !bg-red-600 hover:!bg-red-700" (click)="toggleStatus(doctor)">
+          <svg lucideUserX [size]="16"></svg> Deactivate
+        </button>
+      } @else {
+        <button type="button" class="btn-primary" (click)="toggleStatus(doctor)">
+          <svg lucideUserCheck [size]="16"></svg> Activate
+        </button>
+      }
+    </ng-container>
+  </app-dialog>
+}

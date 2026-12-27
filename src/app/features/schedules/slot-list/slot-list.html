@@ -1,0 +1,206 @@
+<app-page-header
+  [title]="isDoctor() ? 'My Schedule' : 'Schedules & Slots'"
+  [subtitle]="isDoctor() ? 'Your appointment time slots.' : 'Create and manage appointment time slots for doctors and rooms.'"
+  [crumbs]="[{ label: isDoctor() ? 'Doctor' : 'Admin' }, { label: 'Schedules & Slots' }]"
+>
+  @if (canManage()) {
+    <a routerLink="/schedules/new" [queryParams]="{ date: date() || null }" class="btn-primary"><svg lucidePlus [size]="18"></svg> Create Slot</a>
+  }
+</app-page-header>
+
+@if (flash(); as message) {
+  <app-alert class="mt-5 block" type="success" [message]="message" dismissible (dismiss)="flash.set(null)" />
+}
+@if (error(); as message) {
+  <app-alert class="mt-5 block" [message]="message">
+    <button type="button" class="font-medium underline" (click)="load()">Retry</button>
+  </app-alert>
+}
+@if (actionError(); as message) {
+  <app-alert class="mt-5 block" [message]="message" dismissible (dismiss)="actionError.set(null)" />
+}
+
+<!-- Summary -->
+<div class="card mt-5 flex flex-wrap gap-3 p-3 text-sm">
+  <span class="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-slate-700">
+    <svg lucideCalendarDays [size]="16" class="text-slate-500"></svg>
+    {{ date() ? 'Slots on ' + dayLabel(date()) : 'All Slots' }} <strong class="text-base text-slate-900">{{ slots().length }}</strong>
+  </span>
+  <span class="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">Available <strong>{{ counts().available }}</strong></span>
+  <span class="rounded-lg bg-blue-50 px-3 py-2 text-blue-800">Booked <strong>{{ counts().booked }}</strong></span>
+  <span class="rounded-lg bg-teal-50 px-3 py-2 text-teal-800">Completed <strong>{{ counts().completed }}</strong></span>
+  <span class="rounded-lg bg-red-50 px-3 py-2 text-red-700">Blocked <strong>{{ counts().blocked }}</strong></span>
+</div>
+
+<!-- Filters -->
+<div class="card mt-4 p-3">
+  <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]">
+    <div class="relative">
+      <svg lucideSearch [size]="16" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"></svg>
+      <input
+        type="search"
+        placeholder="Search doctor, patient, room, booking ID..."
+        class="form-input !mt-0 pl-9"
+        [value]="search()"
+        (input)="search.set($any($event.target).value); paging.reset()"
+      />
+    </div>
+    @if (!isDoctor()) {
+      <select class="form-input !mt-0" aria-label="Filter by doctor" [value]="doctorFilter() ?? ''" (change)="setDoctor($any($event.target).value)">
+        <option value="">All Doctors ({{ doctorOptions().length }})</option>
+        @for (d of doctorOptions(); track d.id) {
+          <option [value]="d.id">{{ d.fullName }}</option>
+        }
+      </select>
+    }
+    <input type="date" class="form-input !mt-0" aria-label="Appointment date" [value]="date()" (change)="setDate($any($event.target).value)" />
+    <select class="form-input !mt-0" aria-label="Filter by status" [value]="statusFilter()" (change)="setStatus($any($event.target).value)">
+      <option value="">All Statuses</option>
+      @for (s of statuses; track s) {
+        <option [value]="s" class="capitalize">{{ s.charAt(0).toUpperCase() + s.slice(1) }}</option>
+      }
+    </select>
+    <div class="flex items-center gap-2">
+      <button type="button" class="btn-secondary" (click)="resetFilters()">Reset</button>
+      <button type="button" class="btn-secondary px-3" aria-label="Refresh" [disabled]="loading()" (click)="load()">
+        <svg lucideRefreshCw [size]="16" [class.animate-spin]="loading()"></svg>
+      </button>
+    </div>
+  </div>
+  <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+    @if (!date()) {
+      <span>Showing slots for <strong>all dates</strong>.</span>
+    }
+    @if (roomLabel(); as room) {
+      <span class="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-0.5 text-brand-700">
+        Room: {{ room }}
+        <button type="button" aria-label="Clear room filter" (click)="clearRoom()"><svg lucideX [size]="14"></svg></button>
+      </span>
+    }
+  </div>
+</div>
+
+<!-- Table -->
+<div class="card mt-4 overflow-hidden" [class.opacity-60]="loading() && slots().length > 0">
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[980px] text-sm">
+      <thead class="border-b border-slate-100 bg-slate-50/60">
+        <tr>
+          <th class="th pl-5">No.</th>
+          <th class="th">Date &amp; Time Slot</th>
+          @if (!isDoctor()) { <th class="th">Doctor</th> }
+          <th class="th">Room</th>
+          @if (canViewBookings()) { <th class="th">Patient / Booking</th> }
+          <th class="th">Slot Status</th>
+          <th class="th">Created By</th>
+          @if (canManage()) { <th class="th pr-5 text-right">Actions</th> }
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        @if (loading() && slots().length === 0) {
+          <tr><td colspan="8" class="td py-12 text-center text-slate-500">Loading time slots…</td></tr>
+        } @else {
+          @for (slot of paging.rows(); track slot.id; let i = $index) {
+            <tr class="hover:bg-slate-50/50" [class.bg-red-50/40]="slot.status === 'blocked'">
+              <td class="td pl-5 text-slate-500">{{ paging.offset() + i + 1 }}</td>
+              <td class="td whitespace-nowrap">
+                <p class="font-semibold text-slate-900">
+                  {{ shortTime(slot.startTime) }} – {{ shortTime(slot.endTime) }}
+                  <span class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">{{ minutesBetween(slot.startTime, slot.endTime) }}m</span>
+                </p>
+                <p class="text-xs text-slate-400">{{ dayLabel(slot.appointmentDate) }} · #SL-{{ slot.id }}</p>
+              </td>
+              @if (!isDoctor()) {
+                <td class="td">
+                  <div class="flex items-center gap-2.5">
+                    <app-avatar [name]="slot.doctor.fullName" />
+                    <div>
+                      <p class="font-medium text-slate-800">{{ slot.doctor.fullName }}</p>
+                      @if (specialization(slot.doctor.id); as spec) {
+                        <p class="text-xs text-slate-400">{{ spec }}</p>
+                      }
+                    </div>
+                  </div>
+                </td>
+              }
+              <td class="td font-medium whitespace-nowrap text-brand-700">{{ slot.room.roomNumber }}</td>
+              @if (canViewBookings()) {
+                <td class="td">
+                  @if (bookingFor(slot); as booking) {
+                    <p class="font-medium" [class]="booking.status === 'cancelled' ? 'text-slate-400 line-through' : 'text-slate-800'">
+                      {{ booking.patient.fullName }}
+                    </p>
+                    <p class="text-xs text-slate-500">
+                      @if (canManage()) {
+                        <a routerLink="/bookings" [queryParams]="{ q: booking.id }" class="text-brand-600 hover:underline">#{{ booking.id }}</a>
+                      } @else {
+                        <span class="font-medium text-slate-600">#{{ booking.id }}</span>
+                      }
+                      · {{ booking.status.replace('_', ' ') }}
+                    </p>
+                  } @else if (slot.status === 'blocked') {
+                    <span class="flex items-center gap-1 text-red-600"><svg lucideLock [size]="14"></svg>{{ slot.description || 'Blocked' }}</span>
+                  } @else {
+                    <span class="text-slate-400 italic">{{ slot.description || '— Available —' }}</span>
+                  }
+                </td>
+              }
+              <td class="td"><app-slot-status-badge [status]="slot.status" /></td>
+              <td class="td text-xs whitespace-nowrap text-slate-500">{{ slot.createdBy.fullName }}</td>
+              @if (canManage()) {
+                <td class="td pr-5 text-right whitespace-nowrap">
+                  @if (slot.status === 'available' && slot.appointmentDate >= today) {
+                    <a routerLink="/bookings/new" [queryParams]="{ slotId: slot.id }" class="mr-1 rounded-lg bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-brand-700">Book</a>
+                  }
+                  <a [routerLink]="['/schedules', slot.id, 'edit']" class="px-1.5 font-medium text-slate-600 hover:underline">Edit</a>
+                  <button
+                    type="button"
+                    class="px-1.5 font-medium text-red-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-300 disabled:no-underline"
+                    [disabled]="isLocked(slot) || busyId() === slot.id"
+                    [attr.title]="isLocked(slot) ? 'Slots with a booking can’t be deleted' : null"
+                    (click)="deleting.set(slot)"
+                  >
+                    Delete
+                  </button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="td py-12 text-center text-slate-500">
+                No time slots {{ date() ? 'on ' + dayLabel(date()) : '' }} match these filters.
+                @if (canManage()) {
+                  <a routerLink="/schedules/new" [queryParams]="{ date: date() || null }" class="ml-1 font-medium text-brand-600 hover:underline">Create one</a>
+                }
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-pagination
+    noun="slots"
+    [page]="paging.page()"
+    [pageSize]="paging.pageSize()"
+    [total]="paging.total()"
+    (pageChange)="paging.setPage($event)"
+    (pageSizeChange)="paging.setPageSize($event)"
+  />
+</div>
+
+@if (deleting(); as slot) {
+  <app-dialog label="Delete time slot" [width]="440" (close)="deleting.set(null)">
+    <h2 dialogHeader class="text-lg font-semibold text-slate-900">Delete this time slot?</h2>
+    <p class="text-sm text-slate-600">
+      {{ slot.doctor.fullName }} · {{ slot.room.roomNumber }} · {{ dayLabel(slot.appointmentDate) }}
+      {{ shortTime(slot.startTime) }}–{{ shortTime(slot.endTime) }}. This can't be undone.
+    </p>
+    <ng-container dialogFooter>
+      <button type="button" class="btn-secondary" (click)="deleting.set(null)">Cancel</button>
+      <button type="button" class="btn-primary !bg-red-600 hover:!bg-red-700" (click)="confirmDelete(slot)">
+        <svg lucideTrash2 [size]="16"></svg> Delete
+      </button>
+    </ng-container>
+  </app-dialog>
+}
